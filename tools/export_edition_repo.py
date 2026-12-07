@@ -54,7 +54,7 @@ FORBIDDEN_LEAK_TOKENS = {
         "GATE_SANDBOX_API_KEY",
         "gateio.ws",
         "gateapi.io",
-        "MCHDBKYF",
+        "LAOMOBIJ",
     ),
 }
 
@@ -185,7 +185,7 @@ def _render_gate_readme(owner: str, repo_name: str, site_url: str, *, lang: str)
 
 **Self-Hosted 24/7 Gate.io V4 USDT-M Perpetual AI Quant Workstation**
 
-[English](README.en.md) · [简体中文](README.md) · [Live Demo]({site_url}/) · [20% Fee Rebate](https://www.gate.com/share/MCHDBKYF) · [TradeSkill CLI](https://tradeskill.si/en/exchanges/gate.html)
+[English](README.en.md) · [简体中文](README.md) · [Live Demo]({site_url}/) · [20% Fee Rebate](https://www.gate.com/share/LAOMOBIJ) · [TradeSkill CLI](https://tradeskill.si/en/exchanges/gate.html)
 
 </div>
 
@@ -211,7 +211,7 @@ docker compose up -d --build
 
 ## Official Gate Invitation & Compliance Attribution
 
-- **New Account 20% Fee Rebate**: Register via [gate.com/share/MCHDBKYF](https://www.gate.com/share/MCHDBKYF) (`MCHDBKYF`)
+- **New Account 20% Fee Rebate**: Register via [gate.com/share/LAOMOBIJ](https://www.gate.com/share/LAOMOBIJ) (`LAOMOBIJ`)
 - **Opt-In Channel Attribution**: Orders attach `X-Gate-Channel-Id` **only** when explicitly enabled by the operator and `ASTRA_GATE_CHANNEL_ID` is configured.
 
 ## Sister Project: TradeSkill CLI & Illustrated Setup Guide
@@ -225,7 +225,7 @@ docker compose up -d --build
 
 **自托管 7×24 Gate.io V4 USDT 永续合约 AI 量化决策与控制终端**
 
-**简体中文** · [English](README.en.md) · [在线演示]({site_url}/) · [Gate 官方 20% 返佣通道](https://www.gatewebsite.com/share/MCHDBKYF) · [TradeSkill 技能库](https://tradeskill.si/exchanges/gate.html)
+**简体中文** · [English](README.en.md) · [在线演示]({site_url}/) · [Gate 官方 20% 返佣通道](https://www.gatewebsite.com/share/LAOMOBIJ) · [TradeSkill 技能库](https://tradeskill.si/exchanges/gate.html)
 
 </div>
 
@@ -251,7 +251,7 @@ docker compose up -d --build
 
 ## Gate 官方邀请与自愿渠道归因说明
 
-- **Gate 新户 20% 手续费返佣**：[gatewebsite.com/share/MCHDBKYF](https://www.gatewebsite.com/share/MCHDBKYF) · [国际站备用](https://www.gate.com/share/MCHDBKYF)（邀请码 `MCHDBKYF`）
+- **Gate 新户 20% 手续费返佣**：[gatewebsite.com/share/LAOMOBIJ](https://www.gatewebsite.com/share/LAOMOBIJ) · [国际站备用](https://www.gate.com/share/LAOMOBIJ)（邀请码 `LAOMOBIJ`）
 - **自愿渠道归因**：仅当管理员显式开启渠道归因且配置 `ASTRA_GATE_CHANNEL_ID` 时，写单请求头才附带 `X-Gate-Channel-Id`。
 
 ## 姊妹开源技能库：TradeSkill（AI IDE 技能 & 图解教程）
@@ -334,8 +334,8 @@ GATE_LIVE_SECRET_KEY=
 GATE_API_KEY=
 GATE_SECRET_KEY=
 ASTRA_GATE_CHANNEL_ID=
-GATE_INVITE_URL=https://www.gatewebsite.com/share/MCHDBKYF
-GATE_INVITE_URL_GLOBAL=https://www.gate.com/share/MCHDBKYF
+GATE_INVITE_URL=https://www.gatewebsite.com/share/LAOMOBIJ
+GATE_INVITE_URL_GLOBAL=https://www.gate.com/share/LAOMOBIJ
 
 """
         + _COMMON_ENV_FOOTER
@@ -587,7 +587,7 @@ _EDITION_TEST_SPEC = {
         "display_name": "Gate",
         "btc_symbol": "BTC_USDT",
         "suffix": "_USDT",
-        "invite_code": "MCHDBKYF",
+        "invite_code": "LAOMOBIJ",
         "env_mode": "demo",
         "bad_symbols": ("BTC-USDT", "BTC_USDT_PERP", "USDT", "BTCUSDT"),
         "forbidden_terms": ("okx", "binance"),
@@ -1374,8 +1374,8 @@ def _transform_binance_edition(dst: Path, owner: str, repo_name: str, site_url: 
              .replace('edition: str = "okx"', 'edition: str = "binance"')
              .replace('okx_invite_url: str = "https://www.mitxcqvwnhj.com/join/48039151"', 'okx_invite_url: str = ""')
              .replace('okx_invite_url_global: str = "https://www.okx.com/join/48039151"', 'okx_invite_url_global: str = ""')
-             .replace('gate_invite_url: str = "https://www.gatewebsite.com/share/MCHDBKYF"', 'gate_invite_url: str = ""')
-             .replace('gate_invite_url_global: str = "https://www.gate.com/share/MCHDBKYF"', 'gate_invite_url_global: str = ""')
+             .replace('gate_invite_url: str = "https://www.gatewebsite.com/share/LAOMOBIJ"', 'gate_invite_url: str = ""')
+             .replace('gate_invite_url_global: str = "https://www.gate.com/share/LAOMOBIJ"', 'gate_invite_url_global: str = ""')
              .replace('bitget_invite_url: str = "https://www.bitget.ninja/zh-CN/referral/register?clacCode=DY6CJDUY&from=%2Fzh-CN%2Factivity%2Freferral-all-program&source=events&utmSource=PremierInviter"', 'bitget_invite_url: str = ""')
              .replace('bitget_invite_url_global: str = "https://www.bitget.com/referral/register?clacCode=DY6CJDUY&source=events&utmSource=PremierInviter"', 'bitget_invite_url_global: str = ""')
              .replace('"OKX_LIVE_API_KEY"', '"BINANCE_LIVE_API_KEY"')
@@ -1390,8 +1390,8 @@ def _transform_binance_edition(dst: Path, owner: str, repo_name: str, site_url: 
              .replace('"GATE_SANDBOX_SECRET_KEY"', '"BINANCE_DEMO_SECRET_KEY"')
              .replace('os.getenv("OKX_INVITE_URL", "https://www.mitxcqvwnhj.com/join/48039151")', '""')
              .replace('os.getenv("OKX_INVITE_URL_GLOBAL", "https://www.okx.com/join/48039151")', '""')
-             .replace('os.getenv("GATE_INVITE_URL", "https://www.gatewebsite.com/share/MCHDBKYF")', '""')
-             .replace('os.getenv("GATE_INVITE_URL_GLOBAL", "https://www.gate.com/share/MCHDBKYF")', '""')
+             .replace('os.getenv("GATE_INVITE_URL", "https://www.gatewebsite.com/share/LAOMOBIJ")', '""')
+             .replace('os.getenv("GATE_INVITE_URL_GLOBAL", "https://www.gate.com/share/LAOMOBIJ")', '""')
         ),
     )
 

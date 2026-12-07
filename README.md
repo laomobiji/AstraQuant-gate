@@ -4,7 +4,7 @@
 
 **自托管 7×24 Gate.io V4 USDT 永续合约 AI 量化决策与控制终端**
 
-**简体中文** · [English](README.en.md) · [在线演示](https://gate.astraquant.top/) · [Gate 官方 20% 返佣通道](https://www.gatewebsite.com/share/MCHDBKYF) · [TradeSkill 技能库](https://tradeskill.si/exchanges/gate.html)
+**简体中文** · [English](README.en.md) · [在线演示](https://gate.astraquant.top/) · [Gate 官方 20% 返佣通道](https://www.gatewebsite.com/share/LAOMOBIJ) · [TradeSkill 技能库](https://tradeskill.si/exchanges/gate.html)
 
 </div>
 
@@ -30,7 +30,7 @@ docker compose up -d --build
 
 ## Gate 官方邀请与自愿渠道归因说明
 
-- **Gate 新户 20% 手续费返佣**：[gatewebsite.com/share/MCHDBKYF](https://www.gatewebsite.com/share/MCHDBKYF) · [国际站备用](https://www.gate.com/share/MCHDBKYF)（邀请码 `MCHDBKYF`）
+- **Gate 新户 20% 手续费返佣**：[gatewebsite.com/share/LAOMOBIJ](https://www.gatewebsite.com/share/LAOMOBIJ) · [国际站备用](https://www.gate.com/share/LAOMOBIJ)（邀请码 `LAOMOBIJ`）
 - **自愿渠道归因**：仅当管理员显式开启渠道归因且配置 `ASTRA_GATE_CHANNEL_ID` 时，写单请求头才附带 `X-Gate-Channel-Id`。
 
 ## 姊妹开源技能库：TradeSkill（AI IDE 技能 & 图解教程）

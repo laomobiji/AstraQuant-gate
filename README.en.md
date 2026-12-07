@@ -4,7 +4,7 @@
 
 **Self-Hosted 24/7 Gate.io V4 USDT-M Perpetual AI Quant Workstation**
 
-[English](README.en.md) · [简体中文](README.md) · [Live Demo](https://gate.astraquant.top/) · [20% Fee Rebate](https://www.gate.com/share/MCHDBKYF) · [TradeSkill CLI](https://tradeskill.si/en/exchanges/gate.html)
+[English](README.en.md) · [简体中文](README.md) · [Live Demo](https://gate.astraquant.top/) · [20% Fee Rebate](https://www.gate.com/share/LAOMOBIJ) · [TradeSkill CLI](https://tradeskill.si/en/exchanges/gate.html)
 
 </div>
 
@@ -30,7 +30,7 @@ docker compose up -d --build
 
 ## Official Gate Invitation & Compliance Attribution
 
-- **New Account 20% Fee Rebate**: Register via [gate.com/share/MCHDBKYF](https://www.gate.com/share/MCHDBKYF) (`MCHDBKYF`)
+- **New Account 20% Fee Rebate**: Register via [gate.com/share/LAOMOBIJ](https://www.gate.com/share/LAOMOBIJ) (`LAOMOBIJ`)
 - **Opt-In Channel Attribution**: Orders attach `X-Gate-Channel-Id` **only** when explicitly enabled by the operator and `ASTRA_GATE_CHANNEL_ID` is configured.
 
 ## Sister Project: TradeSkill CLI & Illustrated Setup Guide

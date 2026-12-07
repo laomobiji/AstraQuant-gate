@@ -63,7 +63,7 @@ class StandaloneEditionIsolationTests(unittest.TestCase):
             channels = refs.get("channels", [])
             self.assertEqual(len(channels), 1)
             self.assertEqual(channels[0]["key"], 'gate')
-            self.assertEqual(channels[0]["code"], 'MCHDBKYF')
+            self.assertEqual(channels[0]["code"], 'LAOMOBIJ')
             self.assertEqual(refs.get("partner_channels", []), [])
 
             about = self._call_admin_about()

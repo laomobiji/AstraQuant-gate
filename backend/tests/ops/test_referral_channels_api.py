@@ -54,8 +54,8 @@ class InviteCodeTest(unittest.TestCase):
             system_router._invite_code("https://www.mitxcqvwnhj.com/join/48039151"),
             "48039151")
         self.assertEqual(
-            system_router._invite_code("https://www.gatewebsite.com/share/MCHDBKYF"),
-            "MCHDBKYF")
+            system_router._invite_code("https://www.gatewebsite.com/share/LAOMOBIJ"),
+            "LAOMOBIJ")
 
     def test_degenerate_inputs_yield_empty_not_garbage(self):
         """抽不到就空串（前端据此只显示链接），**绝不编造**一个码出来。"""
