@@ -264,6 +264,7 @@ export const zhAdminStrategy = {
   jobsFailedBadge: '执行失败',
   jobsTimeoutBadge: '超时终止',
   jobsTriggeredToast: '任务「{label}」已启动',
+  jobsMissingId: '任务标识缺失，请刷新页面后重试',
   jobsRunsTitle: '近期执行记录',
   jobsNoRuns: '暂无手动任务记录。',
 };

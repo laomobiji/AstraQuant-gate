@@ -14,6 +14,7 @@ from .registry import (
     require_execution,
     resolve_symbol,
     venue_credentials,
+    venue_passphrase,
     venue_testnet_enabled,
 )
 
@@ -32,6 +33,7 @@ __all__ = [
     "adapter_environment",
     "venue_testnet_enabled",
     "venue_credentials",
+    "venue_passphrase",
     "execution_open",
     "require_execution",
     "resolve_symbol",

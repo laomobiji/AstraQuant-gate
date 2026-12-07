@@ -46,11 +46,10 @@ useRouteFocus();
 const collapsed = useLocalStorage('astra_admin_sidebar', false);
 const drawerOpen = ref(false);
 const tradingPaused = ref<boolean | null>(null);
-const stageRef = ref<HTMLElement | null>(null);
 const adminScrolled = ref(false);
 
 function syncAdminScroll() {
-  adminScrolled.value = !isImmersiveAgent.value && (stageRef.value?.scrollTop || 0) > 0;
+  adminScrolled.value = window.scrollY > 0;
 }
 
 const currentKey = computed(() => (route.name as string) || 'admin-agent');
@@ -102,6 +101,7 @@ function onControlPlaneChanged(ev: Event) {
 onMounted(() => {
   void refreshEngineBadge();
   window.addEventListener('astra:control-plane-changed', onControlPlaneChanged);
+  window.addEventListener('scroll', syncAdminScroll, { passive: true });
   const prefetch = () =>
     adminGroups
       .flatMap((g) => g.items)
@@ -114,11 +114,12 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   window.removeEventListener('astra:control-plane-changed', onControlPlaneChanged);
+  window.removeEventListener('scroll', syncAdminScroll);
 });
 
 watch(() => route.path, () => {
   drawerOpen.value = false;
-  stageRef.value?.scrollTo({ top: 0 });
+  window.scrollTo({ top: 0 });
   adminScrolled.value = false;
 });
 </script>
@@ -228,12 +229,7 @@ watch(() => route.path, () => {
     </aside>
 
     <!-- ═══ 主工位 ═══ -->
-    <div
-      ref="stageRef"
-      class="wb-stage"
-      :class="{ 'scroll-area is-scrollable': !isImmersiveAgent }"
-      @scroll.passive="syncAdminScroll"
-    >
+    <div class="wb-stage">
       <header class="wb-topbar aq-topbar" :class="{ 'is-scrolled': adminScrolled }">
         <button
           type="button"
@@ -382,11 +378,17 @@ watch(() => route.path, () => {
 <style scoped>
 .wb {
   display: flex;
-  height: 100svh;
+  min-height: 100svh;
   width: 100%;
-  overflow: hidden;
+  overflow: visible;
   background-color: var(--ds-color-bg-page);
   color: var(--ds-color-text-secondary);
+}
+/* 整页滚动：由 document 提供滚动条，滚轮停在任意区域（含侧边栏）都能滚动页面。
+   后代里「不可滚却声明 overflow:auto + overscroll-behavior:contain」的中间容器会吞掉滚轮
+   并截断滚动链，故在后台范围内统一放宽为 auto。 */
+.wb :deep(.scroll-area) {
+  overscroll-behavior: auto;
 }
 
 /* ══ 侧边导航 ══ */
@@ -395,6 +397,10 @@ watch(() => route.path, () => {
   flex-direction: column;
   flex-shrink: 0;
   width: 216px;
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
+  height: 100svh;
   border-right: 1px solid var(--ds-color-border-default);
   background-color: var(--ds-color-bg-surface-1);
   transition: width var(--dur-base) var(--ease-out);
@@ -604,10 +610,7 @@ watch(() => route.path, () => {
   flex-direction: column;
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-}
-.wb-stage.is-scrollable {
-  overflow-y: auto;
+  overflow: visible;
 }
 
 .wb-topbar {
@@ -707,7 +710,7 @@ watch(() => route.path, () => {
   padding: var(--ds-space-4) var(--ds-space-5);
 }
 .wb-main.is-immersive {
-  overflow: hidden;
+  overflow: visible;
   padding: 0;
 }
 .wb-content {

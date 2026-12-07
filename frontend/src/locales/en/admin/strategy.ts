@@ -264,6 +264,7 @@ export const enAdminStrategy = {
   jobsFailedBadge: 'Failed',
   jobsTimeoutBadge: 'Timed out',
   jobsTriggeredToast: 'Job "{label}" started in background',
+  jobsMissingId: 'Job identifier is missing — refresh the page and try again',
   jobsRunsTitle: 'Recent job runs',
   jobsNoRuns: 'No manual job runs recorded yet.',
 };

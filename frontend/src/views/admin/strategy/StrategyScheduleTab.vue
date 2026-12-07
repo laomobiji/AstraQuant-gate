@@ -122,14 +122,24 @@ function schedulePoll() {
   }, 2000);
 }
 
+/** 后端 job_catalog() 的目录项字段是 id；job_id 只出现在运行记录里，两种命名都兼容，避免取到 undefined。 */
+function jobKey(job: any): string {
+  return String(job?.id ?? job?.job_id ?? '');
+}
+
 async function triggerJob(job: any) {
   if (!props.isSuperadmin || triggeringJobId.value) return;
-  triggeringJobId.value = job.job_id;
+  const key = jobKey(job);
+  if (!key) {
+    toast.err(t('admin.strategy.jobsMissingId'));
+    return;
+  }
+  triggeringJobId.value = key;
   try {
-    await api(`/api/v1/admin/control-plane/jobs/${encodeURIComponent(job.job_id)}/trigger`, {
+    await api(`/api/v1/admin/control-plane/jobs/${encodeURIComponent(key)}/trigger`, {
       method: 'POST',
     });
-    toast.ok(t('admin.strategy.jobsTriggeredToast', undefined, { label: job.label || job.job_id }));
+    toast.ok(t('admin.strategy.jobsTriggeredToast', undefined, { label: job.label || key }));
     await refreshRuns();
     schedulePoll();
   } catch (e: any) {
@@ -271,9 +281,9 @@ onBeforeUnmount(() => {
       </header>
       <div class="wb-panel-body">
         <div class="st-jobs-grid">
-          <div v-for="j in jobsCatalog" :key="j.job_id" class="st-job-card">
+          <div v-for="j in jobsCatalog" :key="jobKey(j)" class="st-job-card">
             <div class="st-job-top">
-              <strong>{{ j.label || j.job_id }}</strong>
+              <strong>{{ j.label || jobKey(j) }}</strong>
               <span class="badge mono" :class="j.running ? 'badge-accent' : ''">
                 {{ j.running ? t('admin.strategy.jobsRunningBadge') : j.timeout + 's' }}
               </span>
@@ -282,10 +292,10 @@ onBeforeUnmount(() => {
             <button
               type="button"
               class="btn btn-ghost btn-sm"
-              :disabled="!isSuperadmin || j.running || triggeringJobId === j.job_id"
+              :disabled="!isSuperadmin || j.running || triggeringJobId === jobKey(j)"
               @click="triggerJob(j)"
             >
-              <Loader2 v-if="j.running || triggeringJobId === j.job_id" :size="13" class="animate-spin shrink-0" />
+              <Loader2 v-if="j.running || triggeringJobId === jobKey(j)" :size="13" class="animate-spin shrink-0" />
               <Play v-else :size="13" />
               <span>{{ t('admin.strategy.jobsTriggerBtn') }}</span>
             </button>

@@ -893,7 +893,12 @@ let touchAxis: 'x' | 'y' | null = null
 function handleChartWheel(e: WheelEvent) {
   if (isFullscreen.value || props.wheelZoom || e.ctrlKey || e.metaKey) return
   if (Math.abs(e.deltaY) >= Math.abs(e.deltaX)) {
+    // 纵向滚轮不交给 klinecharts 缩放；图表容器链存在 overscroll-behavior:none，
+    // 浏览器默认滚动链到不了 document，故显式滚动页面，保证滚轮停在图表上也能滚。
+    e.preventDefault()
     e.stopImmediatePropagation()
+    const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? window.innerHeight : 1
+    window.scrollBy({ top: e.deltaY * unit, behavior: 'auto' })
   }
 }
 
@@ -956,7 +961,7 @@ onMounted(() => {
   document.addEventListener('keydown', handleKeydown)
   if (chartContainer.value) {
     gestureBoundEl = chartContainer.value
-    gestureBoundEl.addEventListener('wheel', handleChartWheel, { capture: true, passive: true })
+    gestureBoundEl.addEventListener('wheel', handleChartWheel, { capture: true, passive: false })
     gestureBoundEl.addEventListener('touchstart', handleChartTouchStart, { capture: true, passive: true })
     gestureBoundEl.addEventListener('touchmove', handleChartTouchMove, { capture: true, passive: true })
     gestureBoundEl.addEventListener('touchend', handleChartTouchEnd, { capture: true, passive: true })
