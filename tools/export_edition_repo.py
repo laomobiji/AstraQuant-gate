@@ -2,7 +2,7 @@
 """Export a clean standalone single-venue AstraQuant repository edition.
 
 Usage:
-    python tools/export_edition_repo.py --edition gate --output dist/astra-quant-gate --owner 0xethanq --site https://gate.astraquant.top --verify
+    python tools/export_edition_repo.py --edition gate --output dist/astra-quant-gate --owner laomobiji --repo-name AstraQuant-gate --site https://gate.astraquant.top --verify
 """
 from __future__ import annotations
 
@@ -900,7 +900,7 @@ def _apply_common_frontend_and_docker(
     _replace_text(
         fe_cfg / "version.ts",
         lambda s: (
-            s.replace("https://github.com/0xethanq/astra-quant-agent", repo_url)
+            s.replace("https://github.com/laomobiji/AstraQuant-gate", repo_url)
              .replace("OFFICIAL_SITE = 'https://okx.astraquant.top'", f"OFFICIAL_SITE = '{site_url}'")
         ),
     )
@@ -1015,7 +1015,7 @@ def _transform_gate_edition(dst: Path, owner: str, repo_name: str, site_url: str
         ab / "version.py",
         lambda s: (
             s.replace('APP_SITE = "https://okx.astraquant.top"', f'APP_SITE = "{site_url}"')
-             .replace('APP_REPO = "https://github.com/0xethanq/astra-quant-agent"', f'APP_REPO = "{repo_url}"')
+             .replace('APP_REPO = "https://github.com/laomobiji/AstraQuant-gate"', f'APP_REPO = "{repo_url}"')
         ),
     )
 
@@ -1025,7 +1025,7 @@ def _transform_gate_edition(dst: Path, owner: str, repo_name: str, site_url: str
             s.replace('DEFAULT_EDITION = "okx"', 'DEFAULT_EDITION = "gate"')
              .replace('ALLOWED_EDITIONS = ("okx", "gate", "binance")', 'ALLOWED_EDITIONS = ("gate",)')
              .replace('default_site_url="https://gate.astraquant.top"', f'default_site_url="{site_url}"')
-             .replace('default_repo_url="https://github.com/0xethanq/astra-quant-gate"', f'default_repo_url="{repo_url}"')
+             .replace('default_repo_url="https://github.com/laomobiji/AstraQuant-gate"', f'default_repo_url="{repo_url}"')
              .replace("https://www.okx.com", "")
         ),
     )
@@ -1267,7 +1267,7 @@ def save(env: Any, enabled: bool, venue: str | None = None) -> dict[str, Any]:
         repo_url=repo_url,
         site_url=site_url,
         default_site="https://gate.astraquant.top",
-        default_repo="https://github.com/0xethanq/astra-quant-gate",
+        default_repo="https://github.com/laomobiji/AstraQuant-gate",
         invite_key="gate_invite_url",
     )
 
@@ -1352,7 +1352,7 @@ def _transform_binance_edition(dst: Path, owner: str, repo_name: str, site_url: 
         ab / "version.py",
         lambda s: (
             s.replace('APP_SITE = "https://okx.astraquant.top"', f'APP_SITE = "{site_url}"')
-             .replace('APP_REPO = "https://github.com/0xethanq/astra-quant-agent"', f'APP_REPO = "{repo_url}"')
+             .replace('APP_REPO = "https://github.com/laomobiji/AstraQuant-gate"', f'APP_REPO = "{repo_url}"')
         ),
     )
 
@@ -1362,7 +1362,7 @@ def _transform_binance_edition(dst: Path, owner: str, repo_name: str, site_url: 
             s.replace('DEFAULT_EDITION = "okx"', 'DEFAULT_EDITION = "binance"')
              .replace('ALLOWED_EDITIONS = ("okx", "gate", "binance")', 'ALLOWED_EDITIONS = ("binance",)')
              .replace('default_site_url="https://bn.astraquant.top"', f'default_site_url="{site_url}"')
-             .replace('default_repo_url="https://github.com/0xethanq/astra-quant-binance"', f'default_repo_url="{repo_url}"')
+             .replace('default_repo_url="https://github.com/laomobiji/AstraQuant-gate"', f'default_repo_url="{repo_url}"')
              .replace("https://www.okx.com", "")
         ),
     )
@@ -1614,7 +1614,7 @@ def save(env: Any, enabled: bool, venue: str | None = None) -> dict[str, Any]:
         repo_url=repo_url,
         site_url=site_url,
         default_site="https://bn.astraquant.top",
-        default_repo="https://github.com/0xethanq/astra-quant-binance",
+        default_repo="https://github.com/laomobiji/AstraQuant-gate",
         invite_key="binance_invite_url",
     )
 
@@ -1732,13 +1732,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Export a clean single-venue AstraQuant repository.")
     parser.add_argument("--edition", required=True, choices=("gate", "binance"))
     parser.add_argument("--output", required=True, help="Output directory (preserves .git if present)")
-    parser.add_argument("--owner", default="0xethanq")
+    parser.add_argument("--owner", default="laomobiji")
     parser.add_argument("--repo-name", default="")
     parser.add_argument("--site", default="")
     parser.add_argument("--verify", action="store_true")
     args = parser.parse_args()
 
-    repo_name = args.repo_name or f"astra-quant-{args.edition}"
+    repo_name = args.repo_name or ("AstraQuant-gate" if args.edition == "gate" else f"astra-quant-{args.edition}")
     site_url = (args.site or DEFAULT_SITES[args.edition]).rstrip("/")
     repo_url = f"https://github.com/{args.owner}/{repo_name}"
     out_dir = Path(args.output)

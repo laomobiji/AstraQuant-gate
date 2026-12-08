@@ -14,7 +14,7 @@ APP_NAME_EN = "AstraQuant"
 #: 官方站点（页面内的 canonical / og:url 同源）。
 APP_SITE = "https://gate.astraquant.top"
 #: 官方仓库。
-APP_REPO = "https://github.com/0xethanq/astra-quant-gate"
+APP_REPO = "https://github.com/laomobiji/AstraQuant-gate"
 
 
 def active_site_url() -> str:

@@ -117,8 +117,8 @@ AI 决策引擎 (backend/scripts/ai_brain_trader.py)
 ### 1. Docker Compose 一键部署（推荐）
 
 ```bash
-git clone https://github.com/0xethanq/astra-quant-agent.git
-cd astra-quant-agent
+git clone https://github.com/laomobiji/AstraQuant-gate.git
+cd AstraQuant-gate
 
 # 生成默认配置文件（默认锁定为 OKX DEMO 模拟盘）
 cp backend/env.example backend/.env
@@ -155,10 +155,10 @@ ASTRA_BUILD_REVISION="$(git rev-parse HEAD)" docker compose up -d --build
 
 | 专版 | 实盘看板演示 | GitHub 仓库 | TradeSkill 配套导航 |
 | --- | --- | --- | --- |
-| **AstraQuant · OKX V5** | [okx.astraquant.top](https://okx.astraquant.top) | [0xethanq/astra-quant-agent](https://github.com/0xethanq/astra-quant-agent) | [OKX 技能专区](https://tradeskill.si/exchanges/okx.html) · [20% 返佣](https://tradeskill.si/rebates.html?venue=okx) |
-| **AstraQuant · Gate V4** | [gate.astraquant.top](https://gate.astraquant.top) | [0xethanq/astra-quant-gate](https://github.com/0xethanq/astra-quant-gate) | [Gate 技能专区](https://tradeskill.si/exchanges/gate.html) · [20% 返佣](https://tradeskill.si/rebates.html?venue=gate) |
-| **AstraQuant · Binance USDⓈ-M** | [bn.astraquant.top](https://bn.astraquant.top) | [0xethanq/astra-quant-binance](https://github.com/0xethanq/astra-quant-binance) | [Binance 技能专区](https://tradeskill.si/exchanges/binance.html) · [20% 返佣](https://tradeskill.si/rebates.html?venue=binance) |
-| **AstraQuant · 三站导航** | [astraquant.top](https://astraquant.top) | [0xethanq/astra-quant-agent](https://github.com/0xethanq/astra-quant-agent) | [三站统一入口](https://astraquant.top) · [TradeSkill](https://tradeskill.si) |
+| **AstraQuant · OKX V5** | [okx.astraquant.top](https://okx.astraquant.top) | [laomobiji/AstraQuant-gate](https://github.com/laomobiji/AstraQuant-gate) | [OKX 技能专区](https://tradeskill.si/exchanges/okx.html) · [20% 返佣](https://tradeskill.si/rebates.html?venue=okx) |
+| **AstraQuant · Gate V4** | [gate.astraquant.top](https://gate.astraquant.top) | [laomobiji/AstraQuant-gate](https://github.com/laomobiji/AstraQuant-gate) | [Gate 技能专区](https://tradeskill.si/exchanges/gate.html) · [20% 返佣](https://tradeskill.si/rebates.html?venue=gate) |
+| **AstraQuant · Binance USDⓈ-M** | [bn.astraquant.top](https://bn.astraquant.top) | [laomobiji/AstraQuant-gate](https://github.com/laomobiji/AstraQuant-gate) | [Binance 技能专区](https://tradeskill.si/exchanges/binance.html) · [20% 返佣](https://tradeskill.si/rebates.html?venue=binance) |
+| **AstraQuant · 三站导航** | [astraquant.top](https://astraquant.top) | [laomobiji/AstraQuant-gate](https://github.com/laomobiji/AstraQuant-gate) | [三站统一入口](https://astraquant.top) · [TradeSkill](https://tradeskill.si) |
 | **TradeSkill 技能库** | [tradeskill.si](https://tradeskill.si) | [0xethanq/crypto-trading-skills](https://github.com/0xethanq/crypto-trading-skills) | [164 技能与返佣计算器](https://tradeskill.si/rebates.html) |
 
 ---
@@ -166,7 +166,7 @@ ASTRA_BUILD_REVISION="$(git rev-parse HEAD)" docker compose up -d --build
 ## 目录结构
 
 ```
-astra-quant-agent/
+AstraQuant-gate/
 ├── backend/
 │   ├── astra_backend/       # FastAPI 控制面、AI 助手引擎、风控/模型/备份路由
 │   ├── astra_gateway/       # 密钥加密库、多通道通知网关与自动备份守护

@@ -21,8 +21,8 @@
 ## 快速启动
 
 ```bash
-git clone https://github.com/0xethanq/astra-quant-gate.git
-cd astra-quant-gate
+git clone https://github.com/laomobiji/AstraQuant-gate.git
+cd AstraQuant-gate
 cp backend/env.example backend/.env
 # 编辑 backend/.env 填入 Gate 沙盒/实盘 API Key & Secret 与大模型配置
 docker compose up -d --build

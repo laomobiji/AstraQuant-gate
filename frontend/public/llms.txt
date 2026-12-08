@@ -21,7 +21,7 @@ AstraQuant combines a Vue 3 trading terminal, a FastAPI backend, an OKX V5 execu
 
 ## Related Resources
 
-- Source Repository: https://github.com/0xethanq/astra-quant-agent
+- Source Repository: https://github.com/laomobiji/AstraQuant-gate
 - AstraQuant 3-Venue Terminal Hub: https://astraquant.top/
 - TradeSkill Official Trading Skills Hub: https://tradeskill.si/
 - AstraQuant v9.2 Illustrated Guide (ZH): https://tradeskill.si/guides/astraquant-v9-ai-assistant-and-control-plane-guide.html

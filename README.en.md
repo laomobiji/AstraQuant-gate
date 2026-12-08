@@ -21,8 +21,8 @@
 ## Quick Start
 
 ```bash
-git clone https://github.com/0xethanq/astra-quant-gate.git
-cd astra-quant-gate
+git clone https://github.com/laomobiji/AstraQuant-gate.git
+cd AstraQuant-gate
 cp backend/env.example backend/.env
 # Configure Gate API Key/Secret (2-key auth, no passphrase needed) + LLM key in backend/.env
 docker compose up -d --build

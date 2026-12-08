@@ -63,9 +63,9 @@ const siblingEditions = computed(() =>
 const repoSlug = computed(() => {
   try {
     const parts = new URL(repoHref.value).pathname.split('/').filter(Boolean);
-    return parts[parts.length - 1] || 'astra-quant-agent';
+    return parts[parts.length - 1] || 'AstraQuant-gate';
   } catch {
-    return 'astra-quant-agent';
+    return 'AstraQuant-gate';
   }
 });
 const sections = computed(() => [

@@ -47,7 +47,7 @@ class StandaloneEditionIsolationTests(unittest.TestCase):
             self.assertEqual(payload["btc_symbol"], 'BTC_USDT')
             self.assertEqual(payload["symbol_suffix"], '_USDT')
             self.assertEqual(payload["site_url"], 'https://gate.astraquant.top')
-            self.assertEqual(payload["repo_url"], 'https://github.com/0xethanq/astra-quant-gate')
+            self.assertEqual(payload["repo_url"], 'https://github.com/laomobiji/AstraQuant-gate')
             self.assertEqual(payload["sibling_editions"], [])
             self.assertEqual(payload["rebates_url"], f"https://tradeskill.si/rebates.html?venue=gate")
 
