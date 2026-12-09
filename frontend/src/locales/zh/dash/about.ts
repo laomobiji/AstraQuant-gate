@@ -5,7 +5,7 @@ export const zhAbout = {
   pitch: '“模型提供分析假说，量化因子交叉验证，底层代码执行强制风控与止损约束。”',
   arch: {
     title: '系统核心架构支柱',
-    stack: 'FastAPI + Vue 3 实盘工作台 · OKX V5 原生直签',
+    stack: 'FastAPI + Vue 3 实盘工作台 · Gate V4 原生直签',
     stackVenue: 'FastAPI + Vue 3 实盘工作台 · {api} 原生直签',
     points: [
       '【模型协同】多模型分工分析（宏观/趋势/盘口微结构），降低单一模型认知偏差',
@@ -36,7 +36,7 @@ export const zhAbout = {
     partnerNote: '合作推广返现通道，当前系统暂不支持该平台 API 直连交易',
     siblingNote: '已上线同系列独立单所终端，可点击右侧直达专版或先领取永久返佣',
     openSibling: '访问专版',
-    compatibilityNotice: '专版兼容性说明：当前主站原生直连 OKX V5 账户；Gate.io V4 与 Binance USDⓈ-M 请切换至各自独立单所专版终端运行；Bitget 目前作为合作返佣通道提供费率折扣。',
+    compatibilityNotice: '专版说明：本终端为单所独立专版，仅原生直连 Gate USDT 永续合约账户；其他交易所请使用各自对应的专版终端或返佣通道。',
     venueNotice: '接口支持说明：本专版执行引擎原生直连 {venue} USDT 永续合约账户，提供确定性本地风控闸门与交易所端止盈止损保护。',
   },
   community: {

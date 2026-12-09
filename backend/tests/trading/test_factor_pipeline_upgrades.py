@@ -44,19 +44,22 @@ class FactorPipelineUpgradesTests(unittest.TestCase):
         self.assertEqual(s50, 0.0)
         self.assertLess(abs(s50 - s499), 0.5)
 
-    def test_smart_money_never_falls_back_to_retail_account_ratio(self):
-        # 若两大 top-trader 端点都失败，必须返回 None（available=False），绝不退回全网散户比
+    def test_smart_money_never_falls_back_to_an_alternative_ratio(self):
+        # 单源：Gate 合约统计取不到 ⇒ 必须返回 None（available=False），
+        # 绝不换口径（拿 taker 比顶替账户比）也不换所。
         called_urls = []
 
-        def fake_get(url, timeout=3.5, out_status=None):
-            called_urls.append(url)
-            return None
+        def fake_urlopen(req, timeout=None):
+            called_urls.append(req.full_url)
+            raise OSError("down")
 
-        with patch.object(smart_money, "_shared_cache_module", return_value=None), \
-             patch.object(smart_money, "_okx_rubik_get", side_effect=fake_get):
+        smart_money._reset_cache_for_tests()
+        with patch.object(smart_money.gate_public.urllib.request, "urlopen", fake_urlopen), \
+             patch.object(smart_money.time, "sleep", lambda *_: None):
             res = smart_money.fetch_smart_money_for_symbol("SOL", price=150.0)
         self.assertIsNone(res)
-        self.assertTrue(all("top-trader" in u for u in called_urls))
+        self.assertTrue(called_urls)
+        self.assertTrue(all("contract_stats" in u for u in called_urls), called_urls)
 
     def test_empty_quarterly_basis_not_cached(self):
         qf._reset_cache_for_tests()

@@ -102,52 +102,31 @@ class RubikPacingAndDiskCacheTests(unittest.TestCase):
                 with patch.object(qf.time, "time", return_value=time.time() + 400.0):
                     self.assertIsNone(qf._cache_get("lsratio:BTC", ttl=300.0))
 
-    def test_smart_money_shares_cache_and_memoizes_404_when_disk_cache_enabled(self):
-        self.assertIsNone(sm._shared_cache_module())
-        with tempfile.TemporaryDirectory() as td:
-            cache_file = os.path.join(td, "okx_ttl.json")
-            seen_urls: list[str] = []
+    def test_smart_money_reads_gate_contract_stats_in_one_request(self):
+        """取数源已换成 Gate `/futures/usdt/contract_stats`：一次请求拿到比与 taker 净额。"""
+        self.assertFalse(hasattr(sm, "_okx_rubik_get"))
+        seen_urls: list[str] = []
 
-            def fake_urlopen(req, timeout=3.5):
-                url = req.full_url
-                seen_urls.append(url)
-                if "long-short-pos-ratio" in url or "long-short-position-ratio" in url:
-                    raise urllib.error.HTTPError(url, 404, "Not Found", {}, io.BytesIO(b""))
-                if "long-short-account-ratio" in url:
-                    return _JsonResp({"code": "0", "data": [["t", "2.5"]]})
-                if "taker-volume" in url:
-                    return _JsonResp({"code": "0", "data": [["t", "100", "600"]]})
-                raise AssertionError(f"Unexpected URL: {url}")
+        def fake_urlopen(req, timeout=3.5):
+            seen_urls.append(req.full_url)
+            return _JsonResp([{
+                "time": 1789138000,
+                "lsr_account": "2.5",
+                "open_interest": 1000,
+                "open_interest_usd": 50000,
+                "long_taker_size": 300,
+                "short_taker_size": 200,
+            }])
 
-            with (
-                patch.dict(
-                    os.environ,
-                    {"ASTRA_OKX_DISK_CACHE": "1", "ASTRA_OKX_DISK_CACHE_FILE": cache_file},
-                ),
-                patch.object(sm.urllib.request, "urlopen", side_effect=fake_urlopen) as mock_open,
-            ):
-                first = sm.fetch_smart_money_for_symbol("SOL")
-                self.assertIsNotNone(first)
-                self.assertEqual(first["lsRatio"], 2.5)
-                self.assertEqual(first["takerNetUsd"], "500.0 U")
-                self.assertEqual(len(seen_urls), 3)
-
-                # okx_quant_factors hits shared taker:5m and elite-acct caches without HTTP
-                seen_urls.clear()
-                self.assertEqual(qf.fetch_taker_volume("SOL", "5m"), [["t", "100", "600"]])
-                self.assertEqual(qf._cache_get("elite-acct:SOL-USDT-SWAP", 300.0), [["t", "2.5"]])
-                self.assertEqual(seen_urls, [])
-
-                # Simulate fresh process: zero HTTP calls needed even for 404 endpoint
-                with qf._CACHE_LOCK:
-                    qf._CACHE.clear()
-                    qf._DISK_CACHE_SIG = (0, 0)
-                seen_urls.clear()
-                second = sm.fetch_smart_money_for_symbol("SOL")
-                self.assertEqual(seen_urls, [])
-                self.assertEqual(second["lsRatio"], 2.5)
-                self.assertEqual(second["takerNetUsd"], "500.0 U")
-                self.assertEqual(mock_open.call_count, 3)
+        sm._reset_cache_for_tests()
+        with patch.object(sm.gate_public.urllib.request, "urlopen", side_effect=fake_urlopen):
+            res = sm.fetch_smart_money_for_symbol("SOL")
+        self.assertIsNotNone(res)
+        self.assertEqual(res["lsRatio"], 2.5)
+        # (300 - 200) 张 × 50 U/张
+        self.assertEqual(res["takerNetUsd"], "5000.0 U")
+        self.assertEqual(len(seen_urls), 1)
+        self.assertTrue(all("api.gateio.ws" in u for u in seen_urls), seen_urls)
 
 
 class PreLlmSkipAndPackageCacheTests(unittest.TestCase):

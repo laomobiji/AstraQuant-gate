@@ -46,9 +46,16 @@ TICKER = {"code": "0", "data": [{"last": "100.0", "bidPx": "99.5", "askPx": "100
                                  "open24h": "95.0", "vol24h": "12345.678"}]}
 FUNDING = {"code": "0", "data": [{"fundingRate": "0.00012"}]}
 OPEN_INTEREST = {"code": "0", "data": [{"oiUsd": "123456789.0"}]}
-LS_RATIO = {"code": "0", "data": [["1700000000000", "1.85"]]}
-# OKX rubik/stat/taker-volume 返回列序: [ts, sellVol, buyVol] => (50000 - 40000) = +1.0万 U
-TAKER = {"code": "0", "data": [["1700000000000", "40000", "50000"]]}
+# 多空比 / taker 净额都来自 Gate `/futures/usdt/contract_stats`（实测字段名）：
+#   lsr_account = 账户多空比；
+#   taker 净额(USD) = (long_taker_size - short_taker_size) × 每张合约面值，
+#   面值由同一行的 open_interest_usd / open_interest 反推（10000 / 1000 = 10 U/张）
+#   ⇒ (2000 - 1000) × 10 = +10000 U = +1.0万 U。
+CONTRACT_STATS = [{
+    "time": 1700000000, "lsr_account": 1.85, "lsr_taker": 1.2,
+    "open_interest": 1000, "open_interest_usd": 10000, "mark_price": 10.0,
+    "long_taker_size": 2000, "short_taker_size": 1000,
+}]
 
 
 def _candles(n, *, start=100.0, step=1.0, vol=10.0, newest_first=True):
@@ -102,9 +109,10 @@ class _Base(unittest.TestCase):
 
     def _run(self, *, http=None, item=None, candles=None, full=True):
         http = http if http is not None else {}
+        self.calls.clear()          # 每次装配是一次独立取数，别把上一轮 URL 带进断言
         routes = {"/market/ticker": TICKER, "/public/funding-rate": FUNDING,
                   "/public/open-interest": OPEN_INTEREST,
-                  "long-short-account-ratio": LS_RATIO, "taker-volume": TAKER}
+                  "/futures/usdt/contract_stats": CONTRACT_STATS}
         routes.update(http)
         self.candle_routes = candles if candles is not None else (
             {"15m": _candles(24), "1H": _candles(24, step=2.0),
@@ -157,7 +165,8 @@ class MarketSourceTests(_Base, unittest.TestCase):
                 self.assertEqual(pkg["price"], 100.0)
                 self.assertEqual(pkg["fundingRate"], 0.0)
                 self.assertTrue(pkg["funding_rate_available"])
-                self.assertEqual(self.calls, [])
+                # 多空比/taker 已换源到 Gate 公共接口 ⇒ 非 OKX 场地**也不许**再打 OKX 域名
+                self.assertEqual([u for u in self.calls if "okx.com" in u], [])
                 fetch_ticker.assert_called_once_with(symbol)
                 fetch_funding.assert_called_once_with(symbol)
 
@@ -168,8 +177,7 @@ class DefaultShapeTests(_Base, unittest.TestCase):
     def test_all_sources_down_still_returns_full_shape(self):
         pkg = self._run(http={k: OSError("net down") for k in
                               ("/market/ticker", "/public/funding-rate",
-                               "/public/open-interest", "long-short-account-ratio",
-                               "taker-volume")},
+                               "/public/open-interest", "/futures/usdt/contract_stats")},
                         candles={"15m": OSError("x"), "1H": OSError("x"), "4H": OSError("x")})
         self.assertEqual(pkg["instId"], "BTC-USDT-SWAP")
         self.assertEqual(pkg["price"], 0.0)
@@ -399,8 +407,7 @@ class CryptoOnlySourceTests(_Base, unittest.TestCase):
     def test_non_crypto_skips_all_swap_specific_sources(self):
         pkg = self._run(item=self._item(type="index"))
         urls = " ".join(self.calls)
-        for fragment in ("funding-rate", "open-interest", "long-short-account-ratio",
-                         "taker-volume"):
+        for fragment in ("funding-rate", "open-interest", "/futures/usdt/contract_stats"):
             self.assertNotIn(fragment, urls)
         self.assertEqual(pkg["fundingRate"], 0.0)
         self.assertEqual(pkg["oiUsd"], "N/A")
@@ -410,10 +417,12 @@ class CryptoOnlySourceTests(_Base, unittest.TestCase):
         self.assertEqual(pkg["adx_1h"], 0.0)
 
     def test_crypto_queries_all_swap_specific_sources(self):
-        pkg = self._run()
+        # 资金费 / OI 仍是 OKX 专属分支（`venue == "okx"`），故显式钉住场地；
+        # 多空比 / taker 已换源到 Gate contract_stats，与场地无关地恒被取。
+        with patch.object(bp, "active_venue", return_value="okx"):
+            pkg = self._run()
         urls = " ".join(self.calls)
-        for fragment in ("funding-rate", "open-interest", "long-short-account-ratio",
-                         "taker-volume"):
+        for fragment in ("funding-rate", "open-interest", "/futures/usdt/contract_stats"):
             self.assertIn(fragment, urls)
         self.assertEqual(pkg["fundingRate"], 0.012)      # 0.00012 * 100
         self.assertEqual(pkg["lsRatio"], 1.85)
@@ -430,23 +439,24 @@ class CryptoOnlySourceTests(_Base, unittest.TestCase):
 
     def test_taker_net_is_formatted_in_ten_thousands(self):
         pkg = self._run()
-        self.assertEqual(pkg["takerNetUsd"], "1.0万 U")  # [ts, sellVol, buyVol] => (50000-40000)/1e4
+        # (long_taker_size - short_taker_size) × 面值 = (2000-1000) × 10 = +10000 U
+        self.assertEqual(pkg["takerNetUsd"], "1.0万 U")
 
     def test_no_ccy_skips_rubik_queries(self):
         pkg = self._run(item=self._item(ccy=""))
         urls = " ".join(self.calls)
-        self.assertNotIn("long-short-account-ratio", urls)
-        self.assertNotIn("taker-volume", urls)
+        self.assertNotIn("/futures/usdt/contract_stats", urls)
         self.assertEqual(pkg["lsRatio"], "N/A")
 
     def test_each_swap_source_failure_is_isolated(self):
-        pkg = self._run(http={"/public/funding-rate": OSError("f"),
-                              "/public/open-interest": OSError("o"),
-                              "long-short-account-ratio": OSError("l"),
-                              "taker-volume": OSError("t")})
+        with patch.object(bp, "active_venue", return_value="okx"):
+            pkg = self._run(http={"/public/funding-rate": OSError("f"),
+                                  "/public/open-interest": OSError("o"),
+                                  "/futures/usdt/contract_stats": OSError("s")})
         self.assertEqual(sorted(f[0] for f in self.failures),
-                         ["okx_funding_rate", "okx_ls_ratio", "okx_open_interest",
-                          "okx_taker_volume"])
+                         ["gate_contract_stats", "okx_funding_rate", "okx_open_interest"])
+        self.assertEqual(pkg["lsRatio"], "N/A")           # 多空比源坏 ⇒ 留默认
+        self.assertEqual(pkg["takerNetUsd"], "N/A")       # taker 同源同坏 ⇒ 同样留默认
         self.assertEqual(pkg["adx_1h"], 27.5)            # ADX 不受影响
         self.assertTrue(pkg["recent_15m"])               # K线不受影响
 

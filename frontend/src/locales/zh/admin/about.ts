@@ -51,7 +51,7 @@ export const zhAdminAbout = {
 
   productTitle: '产品信息',
   pitchTitle: '系统定位',
-  pitchBody: '结合多大模型分析与确定性 Python 物理风控的 OKX 永续合约自主量化交易系统。',
+  pitchBody: '结合多大模型分析与确定性 Python 物理风控的 Gate 永续合约自主量化交易系统。',
   bandVersion: '系统版本',
   bandControlPlane: '网关控制面',
   bandRuntime: '运行环境',

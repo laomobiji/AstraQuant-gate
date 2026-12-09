@@ -1,6 +1,6 @@
 export const enNews = {
   title: 'Market News',
-  desc: 'Macro & crypto flashes and OKX Rubik top-account long/short ratios',
+  desc: 'Macro & crypto flashes and top-account long/short ratios',
   band: {
     title: 'Long / Short Positioning',
     desc: 'Account long/short ratio breakdown',
@@ -25,7 +25,7 @@ export const enNews = {
   },
   smart: {
     title: 'Top Holders',
-    desc: 'Top 5% holder positioning on OKX',
+    desc: 'Top 5% holder positioning',
     longPct: 'Long share',
     netFlow: 'Net flow',
     winRate: 'Win rate',
@@ -56,7 +56,7 @@ export const enNews = {
   longPct: 'Long share: {n}%',
   shortPct: 'Short share: {n}%',
   mentions: '{n} items',
-  ratioHint: 'OKX Rubik account long/short ratio (long accounts / short accounts)',
+  ratioHint: 'Account long/short ratio (long accounts / short accounts)',
   filters: { all: 'All', crypto: 'Crypto', jin10: 'Jin10 Data', macro: 'Macro' },
   source: { jin10: 'Jin10 Data', macro: 'Macro' },
   feedEnd: 'Latest news loaded',
@@ -65,7 +65,7 @@ export const enNews = {
   resetFilters: 'Reset filters',
   emptyCoin: 'No news for {sym}',
   macroDefault: 'Range',
-  sourceReasonDefault: 'OKX announcements + Jin10 macro',
+  sourceReasonDefault: 'Exchange announcements + Jin10 macro',
   pctBull: '{n}% long',
   pctBear: '{n}% short',
   countNews: '{a} / {b}',

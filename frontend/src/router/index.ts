@@ -127,9 +127,9 @@ interface PublicRouteSeoMeta {
 /* SEO 标题与描述：与后端 SSR 元数据及 sitemap.xml 保持一致，后台 noindex */
 const PUBLIC_ROUTE_SEO: Record<string, PublicRouteSeoMeta> = {
   '/': {
-    title: 'AstraQuant | OKX 永续合约 AI 量化交易终端',
+    title: 'AstraQuant | Gate 永续合约 AI 量化交易终端',
     description:
-      'AstraQuant 是自托管的 OKX 永续合约 AI 量化交易终端。查看行情、持仓和模型决策，在后台管理模拟盘与实盘共用的风控参数。',
+      'AstraQuant 是自托管的 Gate 永续合约 AI 量化交易终端。查看行情、持仓和模型决策，在后台管理模拟盘与实盘共用的风控参数。',
     image: '/images/dashboard_preview.png',
   },
   '/factors': {
@@ -157,9 +157,9 @@ const PUBLIC_ROUTE_SEO: Record<string, PublicRouteSeoMeta> = {
     image: '/images/v920_ledger.png',
   },
   '/docs': {
-    title: 'AstraQuant 部署与使用文档 | OKX 量化交易',
+    title: 'AstraQuant 部署与使用文档 | Gate 量化交易',
     description:
-      '了解如何部署 AstraQuant、连接 OKX 模拟盘或实盘、配置风控参数，并通过后台 AI 助手预览、审批和回滚策略变更。',
+      '了解如何部署 AstraQuant、连接 Gate 模拟盘或实盘、配置风控参数，并通过后台 AI 助手预览、审批和回滚策略变更。',
     image: '/images/v920_cot_drawer.png',
   },
 }

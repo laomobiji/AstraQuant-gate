@@ -437,5 +437,80 @@ class GateEditionAdapterTests(unittest.TestCase):
             self.assertTrue(ok_so, why_so)
 
 
+class GateOrderTextTests(unittest.TestCase):
+    """Gate 要求下单 text 以 `t-` 开头；自定义 clOrdId 不得导致整单被拒。"""
+
+    def test_valid_text_is_kept(self):
+        from astra_backend.exchanges.gate import gate_order_text
+        self.assertEqual(gate_order_text("t-astra123"), "t-astra123")
+
+    def test_invalid_text_is_rewritten(self):
+        from astra_backend.exchanges.gate import gate_order_text
+        for raw in ("", "abc", "astra_123", "0xdeadbeef-1234", "t-" + "a" * 40):
+            out = gate_order_text(raw)
+            self.assertTrue(out.startswith("t-"), out)
+            self.assertLessEqual(len(out), 28, out)
+
+
+class GateProtectionPriceSideTests(unittest.TestCase):
+    """触及价必须落在现价有效一侧，否则 Gate 拒单会让仓位裸奔。"""
+
+    def _place(self, pos_side: str, tp: float, sl: float, last: float):
+        placed = {}
+
+        class _Adapter:
+            def detect_position_mode(self, env=None):
+                return "dual"
+
+            def attach_protective_orders(self, inst, pside, **kwargs):
+                placed.update(kwargs)
+                return {"sl": "1", "tp": "2"}
+
+        with mock.patch.object(gate_rest, "_resolve_env", return_value=None), \
+             mock.patch.object(gate_rest, "_adapter_for", return_value=_Adapter()), \
+             mock.patch.object(gate_rest, "positions", return_value=[]), \
+             mock.patch.object(gate_rest, "ticker", return_value={"last": str(last)}):
+            gate_rest.place_algo_oco(
+                "BTC_USDT", "buy" if pos_side == "short" else "sell", "1",
+                pos_side=pos_side, tp_trigger_px=tp, sl_trigger_px=sl,
+            )
+        return placed
+
+    def test_short_stop_below_mark_is_pulled_above(self):
+        placed = self._place("short", tp=90.0, sl=95.0, last=100.0)
+        self.assertGreater(placed["sl_px"], 100.0)
+
+    def test_long_stop_above_mark_is_pulled_below(self):
+        placed = self._place("long", tp=110.0, sl=105.0, last=100.0)
+        self.assertLess(placed["sl_px"], 100.0)
+
+    def test_valid_prices_are_untouched(self):
+        placed = self._place("short", tp=90.0, sl=110.0, last=100.0)
+        self.assertAlmostEqual(placed["sl_px"], 110.0)
+        self.assertAlmostEqual(placed["tp_px"], 90.0)
+
+
+class GateClosePositionTextTests(unittest.TestCase):
+    """平仓单的 clOrdId 不能直传 Gate text 字段（否则 text not starting with `t-`）。"""
+
+    def test_close_position_sanitizes_custom_cl_ord_id(self):
+        seen = {}
+
+        class _Adapter:
+            def detect_position_mode(self, env=None):
+                return "dual"
+
+            def place_order(self, inst, side, contracts, **kwargs):
+                seen.update(kwargs)
+                return {"id": "1", "id_string": "1"}
+
+        rows = [{"instId": "BTC_USDT", "posSide": "long", "pos": "10", "_raw": {"mode": "dual_long"}}]
+        with mock.patch.object(gate_rest, "_resolve_env", return_value=None), \
+             mock.patch.object(gate_rest, "_adapter_for", return_value=_Adapter()), \
+             mock.patch.object(gate_rest, "positions", return_value=rows):
+            gate_rest.close_position("BTC_USDT", "long", auto_cxl=False, cl_ord_id="astra_close_001")
+        self.assertTrue(str(seen.get("text", "")).startswith("t-"), seen)
+
+
 if __name__ == "__main__":
     unittest.main()

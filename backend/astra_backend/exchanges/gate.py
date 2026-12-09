@@ -5,6 +5,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import time
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
@@ -39,6 +40,20 @@ RULE_ABOVE, RULE_BELOW = 1, 2
 AUTO_SIZE_CLOSE_LONG = "close_long"
 AUTO_SIZE_CLOSE_SHORT = "close_short"
 POSITION_MODES = ("single", "dual", "dual_plus")
+
+# Gate 要求下单 text 必须以 `t-` 开头且不超过 28 字符，否则整单被拒
+# （INVALID_PARAM_VALUE: text not starting with `t-`）。调用方传入自定义 clOrdId
+# 时极易踩中（例如 UUID / astra_xxx），这里统一兜底改写。
+_GATE_TEXT_MAX_LEN = 28
+_GATE_TEXT_RE = re.compile(r"^t-[A-Za-z0-9_.\-]{0,27}$")
+
+
+def gate_order_text(text: Any, *, prefix: str = "astra") -> str:
+    """把调用方文案规范成 Gate 可接受的 text；非法时生成 ``t-astra<时间戳>``。"""
+    candidate = str(text or "").strip()
+    if _GATE_TEXT_RE.match(candidate):
+        return candidate
+    return f"t-{prefix}{int(time.time() * 1000) % 100000000}"[:_GATE_TEXT_MAX_LEN]
 
 
 def interpret_position_mode(account_payload: Any) -> str:
@@ -588,7 +603,7 @@ class GateAdapter(BaseExchangeAdapter):
             "contract": inst,
             "price": "0" if price is None else str(price),
             "tif": "ioc" if price is None else tif,
-            "text": text or f"t-astra{int(time.time() * 1000) % 100000000}",
+            "text": gate_order_text(text),
         }
         if reduce_only:
             order["reduce_only"] = True
@@ -833,7 +848,7 @@ class GateAdapter(BaseExchangeAdapter):
             "price": "0",
             "tif": "ioc",
             "reduce_only": True,
-            "text": text or f"t-astra{kind}{int(time.time() * 1000) % 100000000}",
+            "text": gate_order_text(text, prefix=f"astra{kind}"),
         }
         if size is not None and int(size) > 0:
             n = int(size)

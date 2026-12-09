@@ -7,7 +7,7 @@ import time
 from typing import Any, Mapping, Sequence
 
 from astra_backend.exchanges.base import canonical_base
-from astra_backend.exchanges.gate import GateAPIError, GateAdapter
+from astra_backend.exchanges.gate import GateAPIError, GateAdapter, gate_order_text
 from astra_backend.math_utils import safe_float
 
 try:
@@ -801,6 +801,32 @@ def place_algo_oco(
     if tp_num <= 0 and sl_num <= 0:
         raise ValueError("place_algo_oco requires tp_trigger_px and/or sl_trigger_px")
 
+    # Gate 会拒绝"已在错误一侧"的触发价（AUTO_TRIGGER_PRICE_GREATE_MARK 等）：
+    # 多头止损必须在现价下方、空头止损必须在现价上方。移动止损棘轮或价格快速反弹后，
+    # 跟踪器里的止损可能已被现价穿越；此时若原样下单会整单被拒 → 仓位长期裸奔。
+    # 兜底：把越界的触发价按现价 ±0.3% 拉回有效一侧，宁可立即触发也不能没有保护。
+    try:
+        mark_px = safe_float((ticker(target) or {}).get("last")
+                             or (ticker(target) or {}).get("markPx"), 0.0)
+    except Exception:
+        mark_px = 0.0
+    if mark_px > 0:
+        buffer_px = mark_px * 0.003
+        if sl_num > 0 and ((pside == "long" and sl_num >= mark_px)
+                           or (pside == "short" and sl_num <= mark_px)):
+            sl_num = align_protection_price(
+                mark_px - buffer_px if pside == "long" else mark_px + buffer_px,
+                tick, is_long=pside == "long")
+            logger.warning("Gate %s %s SL %.4f 已被现价 %.4f 穿越，拉回有效一侧 %.4f",
+                           target, pside, safe_float(sl_trigger_px, 0.0), mark_px, sl_num)
+        if tp_num > 0 and ((pside == "long" and tp_num <= mark_px)
+                           or (pside == "short" and tp_num >= mark_px)):
+            tp_num = align_protection_price(
+                mark_px + buffer_px if pside == "long" else mark_px - buffer_px,
+                tick, is_long=pside == "long")
+            logger.warning("Gate %s %s TP %.4f 已被现价 %.4f 穿越，拉回有效一侧 %.4f",
+                           target, pside, safe_float(tp_trigger_px, 0.0), mark_px, tp_num)
+
     # Determine partial sized leg vs full-position auto_size/close
     req_sz = int(round(safe_float(size, 0.0)))
     partial_sz: int | None = None
@@ -1211,6 +1237,9 @@ def close_position(
             adapter.detect_position_mode(env=selected) if hasattr(adapter, "detect_position_mode") else "single"
         )
         close_side = "sell" if pside == "long" else "buy"
+        # 调用方常把内部 ordId/astr_xxx 当 clOrdId 传入，Gate 要求 text 必须 `t-` 开头，
+        # 直传会让整笔平仓被拒（历史事故：止损平仓连续 1 小时失败）。
+        close_text = gate_order_text(cl_ord_id or "")
         if pmode == "dual":
             res = adapter.place_order(
                 target,
@@ -1220,7 +1249,7 @@ def close_position(
                 tif="ioc",
                 reduce_only=True,
                 auto_size="close_long" if pside == "long" else "close_short",
-                text=cl_ord_id or "",
+                text=close_text,
                 env=selected,
             )
         else:
@@ -1235,7 +1264,7 @@ def close_position(
                 tif="ioc",
                 reduce_only=True,
                 close=False,
-                text=cl_ord_id or "",
+                text=close_text,
                 env=selected,
             )
         results.append({

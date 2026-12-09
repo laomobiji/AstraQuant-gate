@@ -4,7 +4,7 @@ export const enAbout = {
   pitch: '"Models propose analytical hypotheses, quantitative factors verify market structure, and deterministic Python code enforces risk limits and stop-losses."',
   arch: {
     title: 'Core Architectural Pillars',
-    stack: 'FastAPI + Vue 3 Trading Workstation · OKX V5 Native Direct Signing',
+    stack: 'FastAPI + Vue 3 Trading Workstation · Gate V4 Native Direct Signing',
     stackVenue: 'FastAPI + Vue 3 Trading Workstation · {api} Native Direct Signing',
     points: [
       '[Model Synergy] Specialized multi-model division of labor (Macro, Trend, Microstructure) to reduce single-model bias',
@@ -35,7 +35,7 @@ export const enAbout = {
     partnerNote: 'Partner rebate only; direct API trading is not supported here',
     siblingNote: 'Supported via dedicated single-venue AstraQuant edition, plus permanent 20% fee rebates',
     openSibling: 'Open Edition',
-    compatibilityNotice: 'Edition Compatibility Notice: This primary instance connects natively to OKX V5. For Gate.io V4 and Binance USDⓈ-M trading, switch to their dedicated standalone AstraQuant editions. Bitget is partner-rebate only.',
+    compatibilityNotice: 'Edition Notice: this terminal is a standalone single-venue build that connects natively to Gate USDT perpetual futures only. For other exchanges, use their respective dedicated editions or partner rebate channels.',
     venueNotice: 'API Compatibility Notice: This dedicated edition natively connects to {venue} USDT perpetual futures with deterministic local risk gates and exchange-side stop protection.',
   },
   community: {

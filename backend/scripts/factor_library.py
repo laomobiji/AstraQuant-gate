@@ -78,7 +78,6 @@ def compute_instrument_factors(
     inst_id = item["instId"]
     name = item["name"]
     ccy = item.get("ccy", "")
-    headers = {"User-Agent": "Mozilla/5.0"}
     venue = _active_venue()
 
     factors = build_default_factors(inst_id, name)
@@ -87,20 +86,13 @@ def compute_instrument_factors(
     _apply_ticker = None
     if isinstance(prefetched_ticker, dict) and safe_float(prefetched_ticker.get("last")) > 0:
         _apply_ticker = prefetched_ticker
-    elif venue in ("gate", "binance") or getattr(urllib.request.urlopen, "__module__", "") == "urllib.request":
+    else:
+        # `fetch_ticker` 内部按 edition 路由（Gate `/futures/usdt/tickers`）；
+        # 旧版这里对非 Gate/Binance 版还有一条直连外部公共 REST 的兜底，Gate 专版不可达，已删。
         try:
             _t = fetch_ticker(inst_id)
             if isinstance(_t, dict) and safe_float(_t.get("last")) > 0:
                 _apply_ticker = _t
-        except Exception:
-            _apply_ticker = None
-    else:
-        try:
-            req = urllib.request.Request(f"https://www.okx.com/api/v5/market/ticker?instId={inst_id}", headers=headers)
-            with urllib.request.urlopen(req, timeout=3) as resp:
-                d = json.loads(resp.read().decode("utf-8"))
-                if d.get("code") == "0" and d.get("data"):
-                    _apply_ticker = d["data"][0]
         except Exception:
             _apply_ticker = None
 
@@ -456,14 +448,15 @@ def update_factor_library() -> Dict[str, Any]:
         if (_init_pool is not None and TARGET_INSTRUMENTS is _init_pool)
         else TARGET_INSTRUMENTS
     ) or TARGET_INSTRUMENTS
-    # 1. Smart Money Pool：仅 OKX Rubik 公开统计提供该维度；其他版本保持 available=False
+    # 1. Smart Money Pool：Gate 公共合约统计（`contract_stats` 的账户多空比 / taker 净额）
+    #    提供该维度；其他版本保持 available=False（优雅缺失，不编造）
     try:
         from astra_backend.editions import get_edition as _get_edition
 
         _venue = _get_edition().venue
     except Exception:
-        _venue = "okx"
-    if _venue != "okx":
+        _venue = "gate"
+    if _venue != "gate":
         smart_money_pool = {}
     else:
         try:

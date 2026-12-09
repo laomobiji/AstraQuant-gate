@@ -20,7 +20,7 @@ def _edition_display_name() -> str:
 
         return get_edition().display_name
     except Exception:
-        return "OKX"
+        return "Gate"
 
 
 def build_live_cache_payload(

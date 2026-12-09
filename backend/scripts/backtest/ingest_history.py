@@ -220,37 +220,16 @@ def fetch_okx_oi_history(
     max_pages: int = 30,
     request_fn=None,
 ) -> List[Dict[str, Any]]:
-    """拉取 OKX 历史持仓量 (OI USD) 序列。"""
-    req = request_fn or _okx_public_json
-    now_ms = int(time.time() * 1000)
-    cutoff_ms = now_ms - int(max(1, days) * 86400 * 1000)
+    """拉取历史持仓量 (OI USD) 序列 —— 已换源到 Gate 公共合约统计。
 
-    def fetch_page(_page: int, cursor: Optional[int]) -> List[Any]:
-        params: Dict[str, Any] = {"instId": inst_id, "period": bar, "limit": 100}
-        if cursor is not None:
-            params["end"] = str(cursor)
-        return req("/api/v5/rubik/stat/contracts/open-interest-history", params)
-
-    def parse_row(row: Any) -> Optional[Tuple[int, Dict[str, Any]]]:
-        try:
-            if isinstance(row, dict):
-                ts_ms = int(row.get("ts_ms") or row.get("ts") or 0)
-                oi_usd = float(row.get("oi_usd") or row.get("oiUsd") or row.get("oi") or 0.0)
-            else:
-                ts_ms = int(row[0])
-                oi_usd = float(row[3] if len(row) > 3 else row[1])
-        except (TypeError, ValueError, IndexError):
-            return None
-        if ts_ms <= 0:
-            return None
-        return ts_ms, {"ts_ms": ts_ms, "oi_usd": oi_usd}
-
-    return _paginate_backwards(
-        max_pages=max_pages,
-        cutoff_ms=cutoff_ms,
-        fetch_page=fetch_page,
-        extract_ts_record=parse_row,
-        use_sleep=request_fn is None,
+    ⚠️ 原名保留（`VENUE_FETCHERS["okx"]` 与既有调用方/测试按此名导入），实现改为
+    Gate `/futures/usdt/contract_stats`（`open_interest_usd` 即 OI USD），
+    即与 `fetch_gate_oi_history` 同一实现；旧的 OKX
+    `rubik/stat/contracts/open-interest-history` 端点不再使用。
+    返回结构不变：时间正序 `[{"ts_ms": int, "oi_usd": float}, ...]`。
+    """
+    return fetch_gate_oi_history(
+        inst_id, bar, days=days, max_pages=max_pages, request_fn=request_fn
     )
 
 

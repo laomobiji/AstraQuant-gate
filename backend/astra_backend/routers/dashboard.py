@@ -16,7 +16,7 @@ from astra_backend.dependencies import (
     ROOT, REPO_ROOT, DATA_DIR, VUE_DIST, okx, read_json, require_admin_header,
 )
 import astra_backend.dashboard_cache as dash_app
-from astra_backend.seo import ROUTE_SPECS, inject_route_seo
+from astra_backend.seo import active_route_specs, inject_route_seo
 from astra_backend.web_shell import serve_vue_spa, templates
 from .plaza import router as plaza_router
 from scripts.trader.entry_outcomes import with_entry_outcomes
@@ -374,7 +374,7 @@ async def sitemap_xml():
     pf = REPO_ROOT / "frontend" / "public" / "sitemap.xml"
     if edition.venue == "okx" and pf.is_file():
         return FileResponse(str(pf), media_type="application/xml", headers={"Cache-Control": "public, max-age=86400, s-maxage=604800"})
-    urls = "".join(f"<url><loc>{site_origin}{path}</loc></url>" for path in ROUTE_SPECS)
+    urls = "".join(f"<url><loc>{site_origin}{path}</loc></url>" for path in active_route_specs())
     return Response(
         content='<?xml version="1.0" encoding="UTF-8"?>'
         f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{urls}</urlset>',

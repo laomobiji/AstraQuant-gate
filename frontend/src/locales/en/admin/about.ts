@@ -51,7 +51,7 @@ export const enAdminAbout = {
 
   productTitle: 'Product Profile',
   pitchTitle: 'System Positioning',
-  pitchBody: 'Autonomous OKX perpetual trading system powered by multi-model analysis and deterministic Python physical risk control.',
+  pitchBody: 'Autonomous Gate perpetual trading system powered by multi-model analysis and deterministic Python physical risk control.',
   bandVersion: 'System version',
   bandControlPlane: 'Gateway control plane',
   bandRuntime: 'Runtime',

@@ -1,20 +1,21 @@
-"""聪明钱单源采集（factors/smart_money.py）收口 —— 第 310 刀（OKX 专用化修订）。
+"""聪明钱单源采集（factors/smart_money.py）收口 —— Gate 专版。
 
-多所移除后本模块只剩**单源**：OKX Rubik 公开统计端点，不存在任何备源链
-（``_fetch_from_binance`` 已随多所执行面一并删除）。
+取数源只有**一个**：Gate V4 公共合约统计
+`GET /futures/usdt/contract_stats?contract=<CCY>_USDT&interval=5m`
+（`scripts/venues/gate_public.py` 封装），不存在任何备源链。
 
-本模块的**全部价值**在模块 docstring 的第 2 条：
+本模块的**全部价值**在模块 docstring 的那条：
 
-> 数据源不可用时优雅返回 `None`，保留**显式缺失语义，绝不伪造虚假中性信号**。
+> 数据源不可用、或该合约没有 `lsr_account` 时返回 `None`，保留**显式缺失语义，
+> 绝不伪造虚假中性信号**。
 
 这条不是修辞 —— 下游 `brain/packages.py` 的 `smart_money.available` 就是据此判断的，
 而提示词里对"数据源缺失"与"多空均衡"给出的是**完全不同**的指令
-（前者明写"本项不构成任何方向的证据，禁止臆测填充"）。所以本刀第一条就是把这个
-"取不到就得说取不到"的边界钉死。
+（前者明写"本项不构成任何方向的证据，禁止臆测填充"）。
 
-第二条钉的是 OKX 路径的口径：taker 是**合约张数差**、**不乘价格** —— 不是笔误，
-是被保留的既有行为，但必须写进测试，否则下一个人"顺手补上 price"就会静默改变
-产出的数字含义。
+第二条钉的是 taker 口径：Gate 给的是**合约张数**，必须乘以「USD 面值」
+（`open_interest_usd / open_interest` 反推）才是 `netNotionalUsdt`；
+反推不出来就显式留 `"--"`，**不许**拿张数冒充美元、也不许拿 `lsr_taker` 顶替账户比。
 """
 from __future__ import annotations
 
@@ -31,6 +32,8 @@ for _p in (str(ROOT), str(ROOT / "scripts")):
 
 from scripts.factors import smart_money as sm  # noqa: E402
 
+_OKX_HINTS = ("okx", "rubik")
+
 
 class _Resp:
     def __init__(self, payload):
@@ -46,13 +49,26 @@ class _Resp:
         return False
 
 
-OKX_POS_RATIO = {"code": "0", "data": [["t", "1.63"]]}
-OKX_TAKER = {"code": "0", "data": [["t", "30000", "10000"]]}
+def _stat(**over):
+    """一条 Gate `contract_stats` 原始行：面值 = 50000/1000 = 50 U/张。"""
+    row = {
+        "time": 1789138000,
+        "lsr_account": 1.63,
+        "lsr_taker": 1.12,
+        "open_interest": 1000,
+        "open_interest_usd": 50000,
+        "long_taker_size": 300,
+        "short_taker_size": 100,
+        "mark_price": 50000,
+    }
+    row.update(over)
+    return row
 
 
 class _HttpMixin:
     def setUp(self):
         self.urls: list[str] = []
+        sm._reset_cache_for_tests()
 
     def _opener(self, routes):
         def opener(req, timeout=None):
@@ -67,40 +83,41 @@ class _HttpMixin:
         return opener
 
     def _run(self, routes, ccy="BTC", **kw):
-        with patch.object(sm.urllib.request, "urlopen", self._opener(routes)):
+        with patch.object(sm.gate_public.urllib.request, "urlopen", self._opener(routes)), \
+             patch.object(sm.time, "sleep", lambda *_: None):
             return sm.fetch_smart_money_for_symbol(ccy, price=100.0, **kw)
 
 
 class SourcePreferenceTests(_HttpMixin, unittest.TestCase):
-    """★ OKX Rubik 单源：命中即返回、取不到即 None（无备源链可兜底）。"""
+    """★ Gate 合约统计单源：命中即返回、取不到即 None（无备源链可兜底）。"""
 
-    def test_okx_rubik_is_the_only_source_queried(self):
-        res = self._run({"long-short-position-ratio": OKX_POS_RATIO,
-                         "taker-volume": OKX_TAKER})
+    def test_gate_contract_stats_is_the_only_source_queried(self):
+        res = self._run({"contract_stats": [_stat()]})
         self.assertEqual(res["lsRatio"], 1.63)
         self.assertAlmostEqual(res["weighted_long_pct"], 62.0)
-        self.assertTrue(all("okx.com" in u for u in self.urls), self.urls)
+        self.assertTrue(all("api.gateio.ws" in u for u in self.urls), self.urls)
+        self.assertTrue(all("contract=BTC_USDT" in u for u in self.urls), self.urls)
+        self.assertFalse(any(hint in u for u in self.urls for hint in _OKX_HINTS), self.urls)
 
     def test_single_source_down_returns_none_not_a_neutral_stub(self):
-        # ★★ 模块 docstring 第 2 条：**绝不伪造虚假中性信号**
-        res = self._run({"okx.com": OSError("down")})
+        # ★★ 模块 docstring：**绝不伪造虚假中性信号**
+        res = self._run({"contract_stats": OSError("down")})
         self.assertIsNone(res)
-        # 反证：返回的不能是一个"看起来中性"的完整字典
-        self.assertNotIsInstance(res, dict)
+        self.assertEqual(len(self.urls), 3, "传输层失败按既有节奏重试 3 次")
 
     def test_result_without_long_short_ratio_returns_none(self):
-        # 判据是 `res and res.get("longShortRatio")` —— 真值 + 键存在，两者都要
-        with patch.object(sm, "_fetch_from_okx_rubik", lambda *a, **k: {"notional": {}}):
+        with patch.object(sm, "_fetch_from_gate", lambda *a, **k: {"notional": {}}):
             self.assertIsNone(sm.fetch_smart_money_for_symbol("BTC"))
 
     def test_truthy_result_with_long_short_ratio_is_returned_verbatim(self):
         payload = {"longShortRatio": {"weightedLongRatio": 0.5}}
-        with patch.object(sm, "_fetch_from_okx_rubik", lambda *a, **k: payload):
+        with patch.object(sm, "_fetch_from_gate", lambda *a, **k: payload):
             self.assertIs(sm.fetch_smart_money_for_symbol("BTC"), payload)
 
     def test_no_fallback_source_hook_remains(self):
         # 多所移除后不存在任何备源 `_fetch_from_*`：单源失败即 None，绝不换所重试。
         self.assertFalse(hasattr(sm, "_fetch_from_binance"))
+        self.assertFalse(hasattr(sm, "_fetch_from_okx_rubik"))
 
     def test_blank_currency_short_circuits_without_any_request(self):
         for ccy in ("", "   ", None):
@@ -110,75 +127,86 @@ class SourcePreferenceTests(_HttpMixin, unittest.TestCase):
                 self.assertEqual(self.urls, [], "空币种不许发请求")
 
 
-class OkxRubikSourceTests(_HttpMixin, unittest.TestCase):
-    def _okx(self, routes, price=0.0):
-        with patch.object(sm.urllib.request, "urlopen", self._opener(routes)):
-            return sm._fetch_from_okx_rubik("BTC", price=price)
+class GateContractStatsTests(_HttpMixin, unittest.TestCase):
+    def _gate(self, routes, price=0.0):
+        with patch.object(sm.gate_public.urllib.request, "urlopen", self._opener(routes)), \
+             patch.object(sm.time, "sleep", lambda *_: None):
+            return sm._fetch_from_gate("BTC", price=price)
 
-    def test_position_ratio_is_tried_first_and_derives_weighted_long(self):
-        res = self._okx({"long-short-position-ratio": {"code": "0", "data": [["t", "3.0"]]}})
+    def test_the_newest_row_wins_and_weighted_long_is_derived(self):
+        res = self._gate({"contract_stats": [_stat(lsr_account=1.0),
+                                             _stat(time=1789138300, lsr_account=3.0)]})
         # 3.0 / (1 + 3.0) = 0.75
         self.assertEqual(res["longShortRatio"]["weightedLongRatio"], 0.75)
         self.assertEqual(res["lsRatio"], 3.0)
 
-    def test_account_ratio_is_the_fallback_endpoint(self):
-        res = self._okx({"long-short-position-ratio": {"code": "0", "data": []},
-                         "long-short-account-ratio": {"code": "0", "data": [["t", "1.0"]]}})
-        self.assertEqual(res["lsRatio"], 1.0)
-        self.assertTrue(any("long-short-account-ratio" in u for u in self.urls))
-
-    def test_none_when_both_ratio_endpoints_fail(self):
-        self.assertIsNone(self._okx({"long-short-position-ratio": OSError("x"),
-                                     "long-short-account-ratio": OSError("x")}))
-
-    def test_nonzero_code_is_not_parsed(self):
-        self.assertIsNone(self._okx({"long-short-position-ratio": {"code": "51001", "data": [["t", "2"]]},
-                                     "long-short-account-ratio": {"code": "51001", "data": []}}))
-
-    def test_taker_net_is_the_bare_difference_never_multiplied_by_price(self):
-        # ★★ OKX 口径：taker 是**合约张数差**，**不乘价格**（既有行为，不是笔误）。
-        #    钉住它以免被"顺手统一"成金额加权口径。
-        res = self._okx({"long-short-position-ratio": {"code": "0", "data": [["t", "3.0"]]},
-                         "taker-volume": {"code": "0", "data": [["t", "10000", "30000"]]}},
-                        price=100.0)
-        self.assertEqual(res["notional"]["netNotionalUsdt"], 20000.0)
-        self.assertEqual(res["takerNetUsd"], "2.0万 U")
-
-    def test_taker_uses_the_second_and_third_columns(self):
-        res = self._okx({"long-short-position-ratio": {"code": "0", "data": [["t", "1.0"]]},
-                         "taker-volume": {"code": "0", "data": [["t", "100", "600"]]}})
-        self.assertEqual(res["notional"]["netNotionalUsdt"], 500.0)
-        # 小额分支走 `round(x, 0)` ⇒ float ⇒ 带 ".0"
-        self.assertEqual(res["takerNetUsd"], "500.0 U")
-
-        neg = self._okx({"long-short-position-ratio": {"code": "0", "data": [["t", "1.0"]]},
-                         "taker-volume": {"code": "0", "data": [["t", "600", "100"]]}})
-        self.assertEqual(neg["notional"]["netNotionalUsdt"], -500.0)
-        self.assertEqual(neg["takerNetUsd"], "-500.0 U")
-
-    def test_taker_failure_leaves_the_placeholder(self):
-        res = self._okx({"long-short-position-ratio": {"code": "0", "data": [["t", "3.0"]]},
-                         "taker-volume": OSError("x")})
-        self.assertEqual(res["takerNetUsd"], "--")
-        self.assertEqual(res["notional"]["netNotionalUsdt"], 0.0)
-
-    def test_long_short_ratio_is_not_derived_when_the_exchange_gave_one(self):
-        # OKX 把交易所给的比值**原样**放进 longShortRatio（不做推导）。
-        res = self._okx({"long-short-position-ratio": {"code": "0", "data": [["t", "2.5"]]}})
+    def test_the_exchange_ratio_is_kept_verbatim(self):
+        res = self._gate({"contract_stats": [_stat(lsr_account=2.5)]})
         self.assertEqual(res["longShortRatio"],
                          {"weightedLongRatio": res["longShortRatio"]["weightedLongRatio"],
                           "longShortRatio": 2.5})
 
+    def test_a_row_without_lsr_account_falls_back_to_the_previous_row(self):
+        res = self._gate({"contract_stats": [_stat(lsr_account=2.0),
+                                             _stat(time=1789138300, lsr_account=None)]})
+        self.assertEqual(res["lsRatio"], 2.0)
+
+    def test_no_lsr_account_at_all_returns_none(self):
+        # ★ 判据只有账户多空比：不许拿 lsr_taker 之类的其它口径顶上
+        self.assertIsNone(self._gate({"contract_stats": [_stat(lsr_account=None,
+                                                               lsr_taker=2.2)]}))
+
+    def test_an_empty_row_list_returns_none(self):
+        self.assertIsNone(self._gate({"contract_stats": []}))
+
+    def test_a_non_list_payload_returns_none(self):
+        self.assertIsNone(self._gate({"contract_stats": {"detail": "bad request"}}))
+
+    def test_taker_net_is_contracts_times_the_usd_face_value(self):
+        # (300 - 100) 张 × 50 U/张 = 10000 U
+        res = self._gate({"contract_stats": [_stat()]}, price=100.0)
+        self.assertEqual(res["notional"]["netNotionalUsdt"], 10000.0)
+        self.assertEqual(res["takerNetUsd"], "1.0万 U")
+
+    def test_the_small_branch_rounds_to_whole_usdt(self):
+        res = self._gate({"contract_stats": [_stat(long_taker_size=106,
+                                                   short_taker_size=100)]})
+        self.assertEqual(res["notional"]["netNotionalUsdt"], 300.0)
+        # `round(x, 0)` ⇒ float ⇒ 带 ".0"
+        self.assertEqual(res["takerNetUsd"], "300.0 U")
+
+    def test_a_negative_net_taker_flow_keeps_its_sign(self):
+        res = self._gate({"contract_stats": [_stat(long_taker_size=100,
+                                                   short_taker_size=600)]})
+        self.assertEqual(res["notional"]["netNotionalUsdt"], -25000.0)
+        self.assertEqual(res["takerNetUsd"], "-2.5万 U")
+
+    def test_taker_failure_leaves_the_placeholder(self):
+        # 没有 open_interest_usd ⇒ 反推不出一张合约值多少 U ⇒ 显式 "--"
+        res = self._gate({"contract_stats": [_stat(open_interest_usd=None)]})
+        self.assertEqual(res["takerNetUsd"], "--")
+        self.assertEqual(res["notional"]["netNotionalUsdt"], 0.0)
+
+    def test_win_rate_stays_empty_because_gate_has_no_equivalent(self):
+        self.assertEqual(self._gate({"contract_stats": [_stat()]})["winRate"], {})
+
     def test_returned_keys_match_the_contract(self):
-        res = self._okx({"long-short-position-ratio": {"code": "0", "data": [["t", "3.0"]]}})
+        res = self._gate({"contract_stats": [_stat()]})
         self.assertEqual(set(res), {"longShortRatio", "notional", "winRate",
                                     "takerNetUsd", "lsRatio", "weighted_long_pct"})
 
     def test_price_argument_does_not_affect_anything_here(self):
-        # 显式钉住：该函数收了 price 但**从不使用** —— 上面那条口径的来源
-        a = self._okx({"long-short-position-ratio": {"code": "0", "data": [["t", "3.0"]]}}, price=1.0)
-        b = self._okx({"long-short-position-ratio": {"code": "0", "data": [["t", "3.0"]]}}, price=99999.0)
+        a = self._gate({"contract_stats": [_stat()]}, price=1.0)
+        b = self._gate({"contract_stats": [_stat()]}, price=99999.0)
         self.assertEqual(a, b)
+
+    def test_a_second_call_within_the_ttl_reuses_the_cached_rows(self):
+        with patch.object(sm.gate_public.urllib.request, "urlopen",
+                          self._opener({"contract_stats": [_stat()]})):
+            first = sm._fetch_from_gate("BTC")
+            second = sm._fetch_from_gate("BTC")
+        self.assertEqual(len(self.urls), 1, "同一轮里不许对同一合约重复取数")
+        self.assertEqual(first, second)
 
 
 class PoolTests(unittest.TestCase):

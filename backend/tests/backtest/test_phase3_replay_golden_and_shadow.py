@@ -363,21 +363,21 @@ def test_replay_v2_actions_stage5_cache_and_budget_guardrail(monkeypatch, tmp_pa
 
 def test_ingest_okx_oi_binance_and_gate_history_offline(tmp_path):
     now_ms = int(datetime.now(tz=timezone.utc).timestamp() * 1000)
-    t1 = now_ms - 7_200_000
-    t2 = now_ms - 3_600_000
-    t3 = now_ms - 1_800_000
+    # 对齐到整秒：Gate 合约统计只给秒级 `time`，回填成 ms 时必然丢掉毫秒位
+    t1 = (now_ms - 7_200_000) // 1000 * 1000
+    t2 = (now_ms - 3_600_000) // 1000 * 1000
+    t3 = (now_ms - 1_800_000) // 1000 * 1000
 
-    # OKX paginated OI history
-    def okx_req(path, params):
-        if "open-interest-history" in path:
-            if "end" not in params:
-                return [[str(t3), "100", "10", "5000000"], [str(t2), "98", "9.8", "4900000"]]
-            return [[str(t1), "95", "9.5", "4700000"]]
-        if "funding-rate-history" in path:
-            return [{"fundingTime": str(t2), "fundingRate": "0.0001", "realizedRate": "0.0001"}]
-        return [[str(t2), "100", "102", "99", "101", "50", "0", "0", "1"]]
+    # OI history：已从 OKX rubik `open-interest-history` 换源到 Gate
+    # `/futures/usdt/contract_stats`（`open_interest_usd`），函数名与返回结构不变
+    def gate_oi_req(path, params):
+        assert path == "/futures/usdt/contract_stats", path
+        if "to" not in params:
+            return [{"time": t3 // 1000, "open_interest_usd": 5000000},
+                    {"time": t2 // 1000, "open_interest_usd": 4900000}]
+        return [{"time": t1 // 1000, "open_interest_usd": 4700000}]
 
-    oi_okx = fetch_okx_oi_history("BTC-USDT-SWAP", days=1, request_fn=okx_req)
+    oi_okx = fetch_okx_oi_history("BTC-USDT-SWAP", days=1, request_fn=gate_oi_req)
     assert [row["ts_ms"] for row in oi_okx] == [t1, t2, t3]
     assert oi_okx[-1]["oi_usd"] == pytest.approx(5_000_000.0)
 

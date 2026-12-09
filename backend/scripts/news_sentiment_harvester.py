@@ -93,6 +93,13 @@ def _atomic_write_json(path, payload):
 
 
 from instrument_pool import load_instruments
+
+#: Gate 公共合约统计（多空账户比）—— 原先直连 OKX Rubik 的等价取数封装。
+try:                      # 以 scripts.* 包被导入（PROJECT_ROOT 在 sys.path 上）
+    from scripts.venues import gate_public
+except ImportError:       # 以脚本方式直跑（scripts/ 在 sys.path 上）
+    from venues import gate_public
+
 TARGET_COINS = [item["name"] for item in load_instruments()]
 
 # Institutional-Grade Extreme Black-Swan Regular Expressions
@@ -374,23 +381,26 @@ DISPLAY_OKX_ANNOUNCEMENTS = False
 
 
 def fetch_okx_rubik_sentiment(ccy: str) -> dict:
-    """从 OKX Rubik 官方数据端点拉取多空账户比与合约持仓情绪。
+    """拉取「账户多空比」情绪（Gate `contract_stats.lsr_account` 归类为多空阵营）。
 
-    ⚠️ 本函数**不产出** `mentions`：Rubik 端点是「账户多空比」，与「新闻提及篇数」
-    是两件事。旧版在这里硬编码 `"mentions": 100`，导致前台每个币种都显示
-    「100 篇」的凭空数字。真实提及数由
+    取数源已从 OKX Rubik `long-short-account-ratio` 换到 Gate 公共
+    `/futures/usdt/contract_stats?contract=<CCY>_USDT&interval=5m` —— 函数名与返回
+    字段（`long_short_ratio` / `bullish_pct` / `sentiment_factor_score` …）**保持不变**，
+    上游 `fetch_and_analyze_news_sentiment()` 与前端零改动。
+
+    ⚠️ 本函数**不产出** `mentions`：多空账户比与「新闻提及篇数」是两件事。旧版在这里
+    硬编码 `"mentions": 100`，导致前台每个币种都显示「100 篇」的凭空数字。真实提及数由
     `fetch_and_analyze_news_sentiment()` 从本轮实际入流的快讯逐条统计后写入。
+
+    失败（网络/该币在 Gate 无永续合约）⇒ 返回 `None`，由调用方沿用旧缓存/中性兜底。
     """
     c = ccy.upper()
-    url = f"https://www.okx.com/api/v5/rubik/stat/contracts/long-short-account-ratio?ccy={c}"
     for attempt in range(2):
         try:
-            req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-            with urllib.request.urlopen(req, timeout=4) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
-            rows = data.get("data") or []
-            if rows and len(rows[0]) >= 2:
-                ratio = float(rows[0][1] or 1.0)
+            metrics = gate_public.latest_contract_stats_metrics(c, interval="5m", timeout=4)
+            ratio_raw = (metrics or {}).get("lsr_account")
+            if ratio_raw:
+                ratio = float(ratio_raw or 1.0)
                 bull_pct = round((ratio / (ratio + 1.0)) * 100, 1)
                 bear_pct = round((1.0 / (ratio + 1.0)) * 100, 1)
                 if ratio >= 1.25:
@@ -510,7 +520,7 @@ def fetch_and_analyze_news_sentiment():
                 except Exception as _we:
                     print(f"[熔断自愈] warn 重写失败: {_we}")
 
-    # 2. Multi-Coin Sentiment：直连 OKX Rubik 官方多空账户比，真实反映全网多空力量
+    # 2. Multi-Coin Sentiment：Gate 公共 contract_stats 的账户多空比，真实反映全网多空力量
     active_instruments = load_instruments()
     target_coins = [item["name"] for item in active_instruments]
     coin_sentiments = {}

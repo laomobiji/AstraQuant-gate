@@ -1,7 +1,7 @@
 /** 市场快讯文案（中文） */
 export const zhNews = {
   title: '市场快讯',
-  desc: '查看宏观快讯与大户持仓多空比（OKX Rubik）',
+  desc: '查看宏观快讯与大户持仓多空比',
   band: {
     title: '多空持仓分布',
     desc: '大户持仓多空比',
@@ -26,7 +26,7 @@ export const zhNews = {
   },
   smart: {
     title: '大户持仓',
-    desc: 'OKX 前 5% 账户持仓占比',
+    desc: '前 5% 账户持仓占比',
     longPct: '多头占比',
     netFlow: '净流入',
     winRate: '胜率',
@@ -57,7 +57,7 @@ export const zhNews = {
   longPct: '多头占比: {n}%',
   shortPct: '空头占比: {n}%',
   mentions: '{n} 条',
-  ratioHint: 'OKX Rubik 账户多空比（多头账户数 / 空头账户数）',
+  ratioHint: '账户多空比（多头账户数 / 空头账户数）',
   filters: { all: '全部', crypto: '加密快讯', jin10: '金十数据', macro: '宏观资讯' },
   source: { jin10: '金十数据', macro: '宏观资讯' },
   feedEnd: '已加载最新快讯',
@@ -66,7 +66,7 @@ export const zhNews = {
   resetFilters: '重置筛选',
   emptyCoin: '暂无 {sym} 相关快讯',
   macroDefault: '偏多震荡',
-  sourceReasonDefault: 'OKX 公告 + 金十数据',
+  sourceReasonDefault: '交易所公告 + 金十数据',
   pctBull: '{n}% 多',
   pctBear: '{n}% 空',
   countNews: '{a} / {b} 条',

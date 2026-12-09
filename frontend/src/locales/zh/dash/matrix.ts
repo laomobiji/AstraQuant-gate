@@ -5,14 +5,14 @@ export const zhMatrix = {
 
   kpi: {
     equity: '账户总权益',
-    // OKX 当前档位读不到账户时显示「--」，绝不以 0 冒充未知
-    equityEmpty: '当前档位没有可读的 OKX 账户读数',
+    // Gate 当前档位读不到账户时显示「--」，绝不以 0 冒充未知
+    equityEmpty: '当前档位没有可读的 Gate 账户读数',
     todayPnl: '今日已实现',
     floatPnl: '持仓浮动盈亏',
     ls: '多空持仓比',
     margin: '保证金占用',
     oco: '止损保护',
-    equityTip: 'OKX 钱包余额 + 全部持仓未实现盈亏',
+    equityTip: 'Gate 钱包余额 + 全部持仓未实现盈亏',
     todayTip: '今日 00:00（UTC+8）以来平仓实现的净盈亏',
     floatTip: '在途持仓按标记价计算的未实现盈亏',
     marginTip: '已用保证金 / 账户总权益',
@@ -51,7 +51,7 @@ export const zhMatrix = {
     triggerLast: '最新成交价触发',
     triggerIndex: '指数价触发',
     triggerUnknown: '触发价类型未上报',
-    triggerRawCodeHint: 'OKX 上报的原始码；本仓未核实其官方映射，故不解释含义（点开 OKX 核对）',
+    triggerRawCodeHint: '交易所上报的原始码；本仓未核实其官方映射，故不解释含义（点开 Gate 核对）',
     triggerMarkHint: '该保护腿按标记价触发（抗插针）',
     triggerLastHint: '该保护腿按最新成交价触发：一根插针即可提前打掉保护',
     triggerIndexHint: '该保护腿按指数价触发',
@@ -59,18 +59,18 @@ export const zhMatrix = {
     ocoMiss: '未挂',
     ocoMissHint: '交易所侧无止盈止损保护',
     orphanPill: '遗留保护单',
-    orphanHint: 'OKX 存在已平仓但未撤销的历史保护单（证据：本方标签或台账同向同量已平记录）。'
+    orphanHint: 'Gate 存在已平仓但未撤销的历史保护单（证据：本方标签或台账同向同量已平记录）。'
       + '这些单会在同币再开仓时**减掉新仓**，应由运营核对后显式撤销（系统绝不自动撤）。',
     unclassifiedPill: '未知保护单',
-    unclassifiedHint: 'OKX 存在**读到了但认不出**的保护单（无本方标签、类型名也不认识，'
+    unclassifiedHint: 'Gate 存在**读到了但认不出**的保护单（无本方标签、类型名也不认识，'
       + '或行本身解析不了）。它们**不计入覆盖** ⇒ 若其实是保护腿，覆盖会被**低估**'
       + '（可能触发重复挂腿），须人工核对。',
     mismatchPill: '保护单不符',
-    mismatchHint: 'OKX 存在方向或量与任何持仓都对不上的保护单：方向不符的**不计入覆盖**'
+    mismatchHint: 'Gate 存在方向或量与任何持仓都对不上的保护单：方向不符的**不计入覆盖**'
       + '（反向腿保护不了本仓）；量不符的**仍被计入覆盖**但需核实，可能是旧仓遗留'
       + '（价格触及仍会减仓），须人工核对。',
     orphanUnknownPill: '未判定挂单',
-    orphanUnknownHint: 'OKX 存在**归属不可判定**的保护单（无标签、台账也无同向同量记录）——'
+    orphanUnknownHint: 'Gate 存在**归属不可判定**的保护单（无标签、台账也无同向同量记录）——'
       + '可能是用户手单，按纪律一律不碰。',
     orphanReadFailHint: '保护腿读取失败 ⇒ 孤儿腿情况**不可判定**（读不到 ≠ 没有）',
     aiManaged: '持仓由 AI 管理',
@@ -183,7 +183,7 @@ export const zhMatrix = {
       range: '震荡区间',
       chaos: '杂波',
     },
-    smartTip: 'OKX 前 5% 大户多空持仓比：>1 多头占优，数据缺失显示 --',
+    smartTip: '前 5% 大户多空持仓比：>1 多头占优，数据缺失显示 --',
     detailTitle: '因子透视 · {sym}',
     market: '行情快照',
     momentum: 'MACD 动能',

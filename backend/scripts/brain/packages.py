@@ -20,6 +20,11 @@ try:                      # 以脚本方式运行（SCRIPTS_DIR 在 sys.path 上
 except ImportError:       # 以 scripts.brain.* 包被导入（PROJECT_ROOT 在 sys.path 上）
     from scripts.market_data_health import note_failure
 
+try:                      # 同上：Gate 公共行情只读取数（多空比 / taker 净额）
+    from scripts.venues import gate_public
+except ImportError:
+    from venues import gate_public
+
 #: 因子引擎快照（由 `scripts/factor_library.py` 每分钟原子替换）。
 #: ⚠️ `ASTRA_DATA_DIR` 是测试沙箱变量（见 factor_library.py 的同名注释）：
 #: 生产不设置它，故取值与"仓库根 data/"逐位相同。
@@ -507,28 +512,23 @@ def fetch_single_instrument_package(item: Dict[str, Any], *,
         except Exception as exc:
             note_failure("okx_open_interest", exc)
 
-        if ccy:
-            try:
-                req = urllib.request.Request(f"https://www.okx.com/api/v5/rubik/stat/contracts/long-short-account-ratio?ccy={ccy}&period=5m", headers=headers)
-                with urllib.request.urlopen(req, timeout=3) as resp:
-                    d = json.loads(resp.read().decode("utf-8"))
-                    if d.get("code") == "0" and d.get("data") and len(d["data"]) > 0:
-                        pkg["lsRatio"] = float(d["data"][0][1])
-            except Exception as exc:
-                note_failure("okx_ls_ratio", exc)
-
-            try:
-                req = urllib.request.Request(f"https://www.okx.com/api/v5/rubik/stat/taker-volume?ccy={ccy}&instType=CONTRACTS&period=5m", headers=headers)
-                with urllib.request.urlopen(req, timeout=3) as resp:
-                    d = json.loads(resp.read().decode("utf-8"))
-                    if d.get("code") == "0" and d.get("data") and len(d["data"]) > 0:
-                        # OKX rubik/stat/taker-volume 返回列序: [ts, sellVol, buyVol]
-                        s_vol = float(d["data"][0][1])
-                        b_vol = float(d["data"][0][2])
-                        net_diff = b_vol - s_vol
-                        pkg["takerNetUsd"] = f"{round(net_diff / 1e4, 1)}万 U"
-            except Exception as exc:
-                note_failure("okx_taker_volume", exc)
+    # 5b. 多空账户比 & taker 净买额 —— 走 Gate 公共 `/futures/usdt/contract_stats`
+    #    （原 OKX rubik `long-short-account-ratio` + `taker-volume` 双端点的等价实现）：
+    #    `lsr_account` 即账户多空比；`long/short_taker_size` 按每张合约 USD 面值折算成
+    #    taker 净买额。pkg 字段名（lsRatio / takerNetUsd）与格式**保持不变**，上游零改动。
+    #    ⚠️ 不能放进上面的 `venue == "okx"` 分支：Gate 版必须无条件取，
+    #       否则实盘恒为 "N/A"（该分支只服务于 OKX 专属的资金费/OI 端点）。
+    if item["type"] == "crypto" and ccy:
+        try:
+            stats = gate_public.latest_contract_stats_metrics(ccy, interval="5m", timeout=3)
+            if stats:
+                if stats.get("lsr_account"):
+                    pkg["lsRatio"] = round(float(stats["lsr_account"]), 4)
+                if stats.get("taker_net_usd") is not None:
+                    net_diff = float(stats["taker_net_usd"])
+                    pkg["takerNetUsd"] = f"{round(net_diff / 1e4, 1)}万 U"
+        except Exception as exc:
+            note_failure("gate_contract_stats", exc)
 
     # 6. ADX Trend Strength Indicator (1H)
     if item["type"] == "crypto":

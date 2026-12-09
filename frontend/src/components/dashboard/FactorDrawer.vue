@@ -171,7 +171,7 @@ const smart = computed(() => [
       </div>
 
       <div class="py-4">
-        <p class="t-label mb-2">{{ t('dash.news.smart.title') }} · OKX</p>
+        <p class="t-label mb-2">{{ t('dash.news.smart.title') }}</p>
         <dl class="grid grid-cols-3 gap-2 text-center">
           <div v-for="r in smart" :key="r.label">
             <dt class="t-label truncate">{{ r.label }}</dt>

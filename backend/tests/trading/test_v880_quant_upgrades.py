@@ -351,12 +351,19 @@ class TestPhase2ABugFixes(unittest.TestCase):
 
         def _fake_urlopen(req, timeout=4.0):
             url = getattr(req, "full_url", str(req))
-            if "taker-volume" in url:
-                return _FakeResp({"code": "0", "data": [["1700000000000", "10000", "30000"]]})
-            if "long-short" in url:
-                return _FakeResp({"code": "0", "data": [["1700000000000", "1.5"]]})
-            return _FakeResp({"code": "0", "data": []})
+            if "contract_stats" in url:
+                # Gate 口径：账户多空比 + taker 张数（面值 = 50000/1000 = 50 U/张）
+                return _FakeResp([{
+                    "time": 1700000000,
+                    "lsr_account": 1.5,
+                    "open_interest": 1000,
+                    "open_interest_usd": 50000,
+                    "long_taker_size": 600,
+                    "short_taker_size": 200,
+                }])
+            return _FakeResp([])
 
+        smart_money._reset_cache_for_tests()
         with patch.object(urllib.request, "urlopen", side_effect=_fake_urlopen):
             res = smart_money.fetch_smart_money_for_symbol("BTC", price=100.0)
         self.assertIsNotNone(res)

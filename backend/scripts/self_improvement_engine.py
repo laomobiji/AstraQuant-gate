@@ -394,6 +394,14 @@ def load_closed_trades(start_time_override: str | None = None):
         effective_start = f"{effective_start} 00:00:00"
 
     journal_by_inst = load_signal_journal()
+    # 版本身份：本仓库是 Gate 专版，台账里的 venue 全是 gate。
+    # 这里曾硬编码 "okx"，导致复盘永远 0 样本 ⇒ 每轮只打印
+    # "No new closed-trade evidence" 并保留旧报告（页面显示"复盘失败"）。
+    try:
+        from astra_backend.editions import get_edition
+        current_venue = str(get_edition().venue or "").strip().lower()
+    except Exception:
+        current_venue = ""
     closed_trades = []
     if os.path.exists(LEDGER_JSON_FILE):
         try:
@@ -403,9 +411,9 @@ def load_closed_trades(start_time_override: str | None = None):
                     if t.get("status") == "holding":
                         continue
 
-                    # OKX专用化：严格过滤非OKX（如历史残留的 Binance / Gate）订单
-                    venue = str(t.get("venue") or t.get("exchange") or "okx").lower()
-                    if venue != "okx":
+                    # 严格过滤非本版本交易所的残留订单（例如从 OKX/Binance 版迁移来的历史行）
+                    venue = str(t.get("venue") or t.get("exchange") or current_venue or "okx").lower()
+                    if current_venue and venue != current_venue:
                         continue
                     
                     c_time = str(t.get("close_time") or t.get("time") or "")

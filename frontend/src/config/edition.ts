@@ -109,7 +109,7 @@ function resolveInitialEdition(): EditionVenue {
   if (raw === 'gate' || raw === 'binance' || raw === 'okx') {
     return raw;
   }
-  return 'okx';
+  return 'gate';
 }
 
 const initialKey = resolveInitialEdition();

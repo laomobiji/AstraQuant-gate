@@ -120,12 +120,19 @@ class TestNewsSentimentHarvester(unittest.TestCase):
             self.assertEqual(items[0]["title"], "美国8月核心CPI月率超预期")
 
     def test_fetch_okx_rubik_sentiment_parsing(self):
-        fake_rubik = {
-            "code": "0",
-            "data": [["1789138000000", "1.50"]],
-        }
+        # 取数源已换成 Gate `/futures/usdt/contract_stats`（`lsr_account` = 账户多空比），
+        # 函数名与返回字段保持不变。
+        fake_stats = [{
+            "time": 1789138000,
+            "lsr_account": 1.50,
+            "lsr_taker": 1.10,
+            "open_interest": 1000,
+            "open_interest_usd": 10000,
+            "long_taker_size": 10,
+            "short_taker_size": 5,
+        }]
         mock_resp = MagicMock()
-        mock_resp.read.return_value = json.dumps(fake_rubik).encode("utf-8")
+        mock_resp.read.return_value = json.dumps(fake_stats).encode("utf-8")
         mock_resp.__enter__.return_value = mock_resp
 
         with patch("urllib.request.urlopen", return_value=mock_resp):
@@ -136,7 +143,7 @@ class TestNewsSentimentHarvester(unittest.TestCase):
             self.assertEqual(res["long_short_ratio"], "1.50")
             self.assertEqual(res["bullish_ratio"], "60.0%")
             self.assertEqual(res["bearish_ratio"], "40.0%")
-            # 2026-09-16：Rubik 是「账户多空比」端点，与「新闻提及篇数」无关，
+            # 2026-09-16：多空账户比端点与「新闻提及篇数」无关，
             # 此处**不得**再产出 mentions（旧版硬编码 100 → 前台每个币都显示「100 篇」）。
             self.assertNotIn("mentions", res)
 

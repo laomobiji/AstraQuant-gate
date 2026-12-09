@@ -1,8 +1,8 @@
 """新闻情绪采集（`scripts/news_sentiment_harvester.py`）的残余分支收口 —— 第 325 刀。
 
 本模块 670 行，是**喂给主脑的宏观输入**：加密快讯 + OKX 公告 + 金十宏观 +
-OKX Rubik 多空账户比，合成 `news_sentiment.json`（首页舆情页 + LLM 提示词都读它）。
-既有测试只有 13 例。
+多空账户比（Gate `contract_stats.lsr_account`，原 OKX Rubik），合成
+`news_sentiment.json`（首页舆情页 + LLM 提示词都读它）。既有测试只有 13 例。
 
 ## 本刀立住的三条纪律
 
@@ -409,8 +409,14 @@ class Jin10MacroTests(_Sandbox, unittest.TestCase):
         self.assertEqual(len([x for x in self.printed if "抓取异常" in x]), 3)
 
 
-# ───────────────────── OKX Rubik 多空比 ─────────────────────
+# ───────────────── 多空账户比（Gate contract_stats.lsr_account） ─────────────────
 class RubikSentimentTests(_Sandbox, unittest.TestCase):
+    """函数名沿用 `fetch_okx_rubik_sentiment`，取数源已换到 Gate 公共合约统计。
+
+    夹具形态因此从 OKX rubik 的 `{"data": [[ts, ratio], ...]}`（二维数组）
+    换成 Gate `/futures/usdt/contract_stats` 的 `[{"time":…, "lsr_account":…}, ...]`。
+    """
+
     def _run(self, payload, *, times=1):
         calls = {"n": 0}
 
@@ -423,41 +429,47 @@ class RubikSentimentTests(_Sandbox, unittest.TestCase):
             out = nh.fetch_okx_rubik_sentiment("btc")
         return out, calls["n"]
 
+    @staticmethod
+    def _stats(ratio):
+        return [{"time": 1700000000, "lsr_account": ratio,
+                 "open_interest": 1000, "open_interest_usd": 10000,
+                 "long_taker_size": 10, "short_taker_size": 5}]
+
     def test_a_bullish_ratio_labels_bullish(self):
-        out, _ = self._run({"data": [["1700000000000", "1.5"]]})
+        out, _ = self._run(self._stats("1.5"))
         self.assertEqual(out["label"], "bullish")
         self.assertEqual(out["ccy"], "BTC", "币种要规范成大写")
         self.assertEqual(out["long_short_ratio"], "1.50")
 
     def test_a_bearish_ratio_labels_bearish(self):
         # ★ 第 438/439 行
-        out, _ = self._run({"data": [["1700000000000", "0.5"]]})
+        out, _ = self._run(self._stats("0.5"))
         self.assertEqual(out["label"], "bearish")
 
     def test_a_middling_ratio_labels_neutral(self):
         # ★ 第 440/441 行
         for ratio in ("0.83", "1.0", "1.24"):
             with self.subTest(ratio=ratio):
-                out, _ = self._run({"data": [["1700000000000", ratio]]})
+                out, _ = self._run(self._stats(ratio))
                 self.assertEqual(out["label"], "neutral")
 
     def test_the_boundaries_are_inclusive(self):
-        self.assertEqual(self._run({"data": [[0, "1.25"]]})[0]["label"], "bullish")
-        self.assertEqual(self._run({"data": [[0, "0.82"]]})[0]["label"], "bearish")
+        self.assertEqual(self._run(self._stats("1.25"))[0]["label"], "bullish")
+        self.assertEqual(self._run(self._stats("0.82"))[0]["label"], "bearish")
 
     def test_the_percentages_sum_to_about_one_hundred(self):
-        out, _ = self._run({"data": [[0, "3"]]})
+        out, _ = self._run(self._stats("3"))
         self.assertEqual(out["bullish_ratio"], "75.0%")
         self.assertEqual(out["bearish_ratio"], "25.0%")
 
     def test_no_mentions_field_is_fabricated(self):
         # 2026-09-16：旧版硬编码 mentions=100，前台每个币都显示「100 篇」
-        out, _ = self._run({"data": [[0, "1"]]})
+        out, _ = self._run(self._stats("1"))
         self.assertNotIn("mentions", out)
 
     def test_a_malformed_row_triggers_one_retry_then_gives_up(self):
         # ★ 第 456–459 行
-        out, calls = self._run({"data": []})
+        out, calls = self._run([])
         self.assertIsNone(out)
         self.assertEqual(calls, 2, "共两次尝试（range(2)）")
 
@@ -467,7 +479,8 @@ class RubikSentimentTests(_Sandbox, unittest.TestCase):
         self.assertEqual(calls, 2)
 
     def test_a_short_row_is_treated_as_malformed(self):
-        out, calls = self._run({"data": [["only-one-field"]]})
+        # 行里没有 `lsr_account` ⇒ 等价于旧版的"字段不够"⇒ 视为不可用
+        out, calls = self._run([{"time": 1700000000}])
         self.assertIsNone(out)
         self.assertEqual(calls, 2)
 

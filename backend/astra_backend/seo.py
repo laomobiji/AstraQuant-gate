@@ -40,14 +40,6 @@ class RouteSeoSpec:
 
 
 ROUTE_SPECS: dict[str, RouteSeoSpec] = {
-    "/": RouteSeoSpec(
-        path="/",
-        name="OKX 永续合约 AI 量化交易终端",
-        title="AstraQuant | OKX 永续合约 AI 量化交易终端",
-        description="AstraQuant 是自托管的 OKX 永续合约 AI 量化交易终端。查看行情、持仓和模型决策，在后台管理模拟盘与实盘共用的风控参数。",
-        image_path="/images/dashboard_preview.png",
-        details="交易看板展示行情 K 线、持仓盈亏和委托状态。AI 决策页按周期记录模型信号，交易台账汇总已平仓交易与费用。",
-    ),
     "/factors": RouteSeoSpec(
         path="/factors",
         name="AI 决策",
@@ -76,44 +68,42 @@ ROUTE_SPECS: dict[str, RouteSeoSpec] = {
         description="AstraQuant 历史交易台账：逐笔成交明细、资金费率与手续费拆解、日度净值曲线与分币种绩效归因。",
         image_path="/images/v920_ledger.png",
     ),
-    "/docs": RouteSeoSpec(
-        path="/docs",
-        name="AstraQuant 部署与使用文档",
-        title="AstraQuant 部署与使用文档 | OKX 量化交易",
-        description="了解如何部署 AstraQuant、连接 OKX 模拟盘或实盘、配置风控参数，并通过后台 AI 助手预览、审批和回滚策略变更。",
-        image_path="/images/v920_cot_drawer.png",
-        details="文档涵盖 Docker 部署、OKX V5 账户接入、智能委托和分批止盈。策略中心集中管理 48 项风控参数，模拟盘与实盘共用已保存的设置。Agent 提案可先预览生效值，再由超级管理员确认应用。",
-    ),
 }
 
 
+def _home_spec(venue: str) -> RouteSeoSpec:
+    return RouteSeoSpec(
+        path="/",
+        name=f"{venue} 永续合约 AI 量化交易终端",
+        title=f"AstraQuant | {venue} 永续合约 AI 量化交易终端",
+        description=f"AstraQuant 是自托管的 {venue} 永续合约 AI 量化交易终端。查看行情、持仓和模型决策，在后台管理模拟盘与实盘共用的风控参数。",
+        image_path="/images/dashboard_preview.png",
+        details="交易看板展示行情 K 线、持仓盈亏和委托状态。AI 决策页按周期记录模型信号，交易台账汇总已平仓交易与费用。",
+    )
+
+
+def _docs_spec(venue: str, api_label: str) -> RouteSeoSpec:
+    return RouteSeoSpec(
+        path="/docs",
+        name="AstraQuant 部署与使用文档",
+        title=f"AstraQuant 部署与使用文档 | {venue} 量化交易",
+        description=f"了解如何部署 AstraQuant、连接 {venue} 模拟盘或实盘、配置风控参数，并通过后台 AI 助手预览、审批和回滚策略变更。",
+        image_path="/images/v920_cot_drawer.png",
+        details=f"文档涵盖 Docker 部署、{api_label} 账户接入、智能委托和分批止盈。策略中心集中管理物理风控参数，模拟盘与实盘共用已保存的设置。Agent 提案可先预览生效值，再由超级管理员确认应用。",
+    )
+
+
 def active_route_specs() -> dict[str, RouteSeoSpec]:
+    """当前发行的公开路由 SEO 规格（首页与文档页按发行版 venue 渲染）。"""
     edition = get_edition()
-    if edition.venue == "okx":
-        return ROUTE_SPECS
     venue = edition.display_name
-    api_label = edition.api_label
     return {
-        "/": RouteSeoSpec(
-            path="/",
-            name=f"{venue} 永续合约 AI 量化交易终端",
-            title=f"AstraQuant | {venue} 永续合约 AI 量化交易终端",
-            description=f"AstraQuant 是自托管的 {venue} 永续合约 AI 量化交易终端。查看行情、持仓和模型决策，在后台管理模拟盘与实盘共用的风控参数。",
-            image_path="/images/dashboard_preview.png",
-            details="交易看板展示行情 K 线、持仓盈亏和委托状态。AI 决策页按周期记录模型信号，交易台账汇总已平仓交易与费用。",
-        ),
+        "/": _home_spec(venue),
         "/factors": ROUTE_SPECS["/factors"],
         "/news": ROUTE_SPECS["/news"],
         "/lab": ROUTE_SPECS["/lab"],
         "/history": ROUTE_SPECS["/history"],
-        "/docs": RouteSeoSpec(
-            path="/docs",
-            name="AstraQuant 部署与使用文档",
-            title=f"AstraQuant 部署与使用文档 | {venue} 量化交易",
-            description=f"了解如何部署 AstraQuant、连接 {venue} 模拟盘或实盘、配置风控参数，并通过后台 AI 助手预览、审批和回滚策略变更。",
-            image_path="/images/v920_cot_drawer.png",
-            details=f"文档涵盖 Docker 部署、{api_label} 账户接入、智能委托和分批止盈。策略中心集中管理物理风控参数，模拟盘与实盘共用已保存的设置。Agent 提案可先预览生效值，再由超级管理员确认应用。",
-        ),
+        "/docs": _docs_spec(venue, edition.api_label),
     }
 
 
