@@ -23,8 +23,10 @@ class _Env:
 
 
 class _OkxRest:
-    def __init__(self, pending=(), balances=None, pending_raises=None, bal_raises=None):
+    def __init__(self, pending=(), balances=None, pending_raises=None, bal_raises=None,
+                 price_pending=()):
         self._pending = list(pending)
+        self._price_pending = list(price_pending)
         self._balances = balances if balances is not None else [
             {"details": [{"ccy": "USDT", "availBal": "1234.5"}]}]
         self._pending_raises = pending_raises
@@ -35,6 +37,9 @@ class _OkxRest:
             raise self._pending_raises
         return list(self._pending)
 
+    def pending_entry_price_orders(self):
+        return list(self._price_pending)
+
     def balances(self):
         if self._bal_raises is not None:
             raise self._bal_raises
@@ -44,14 +49,15 @@ class _OkxRest:
 class Rig:
     def __init__(self, *, positions=None, positions_ok=True, pending=(),
                  balances=None, okx=None, env_mode="demo",
-                 pending_positions_raises=None, bal_raises=None, env_raises=False):
+                 pending_positions_raises=None, bal_raises=None, env_raises=False,
+                 price_pending=()):
         self.reconciles: list = []
         self.positions = positions if positions is not None else [
             {"instId": "BTC-USDT-SWAP", "pos": "2", "posSide": "long"}]
         self.positions_ok = positions_ok
         self.okx = okx or _OkxRest(pending=pending, balances=balances,
                                    pending_raises=pending_positions_raises,
-                                   bal_raises=bal_raises)
+                                   bal_raises=bal_raises, price_pending=price_pending)
         self.env_mode = env_mode
         self.env_raises = env_raises
 
@@ -152,6 +158,22 @@ class InputFailureSemanticsTest(unittest.TestCase):
         self.assertEqual(reserved_slot_count, 3)
         self.assertEqual(reserved_long_count, 2)  # 1 仓 + 1 挂
         self.assertEqual(reserved_short_count, 1)  # 0 仓 + 1 挂
+
+    def test_entry_price_orders_count_as_pending(self):
+        """Gate 开仓价格委托不在常规挂单里，但必须计入在途，否则会重复开仓。"""
+        out = Rig(
+            pending=[{"instId": "ETH-USDT-SWAP", "posSide": "short", "state": "live"}],
+            price_pending=[{"instId": "BTC_USDT", "posSide": "long", "state": "live"}],
+        ).run()
+        self.assertIsNotNone(out)
+        (active_pos_count, all_positions, entries_blocked, long_count,
+         pending_inst_ids, real_pos_dict, reserved_long_count,
+         reserved_short_count, reserved_slot_count, short_count,
+         usdt_available) = out
+        self.assertEqual(pending_inst_ids, {"ETH-USDT-SWAP", "BTC_USDT"})
+        self.assertEqual(reserved_long_count, 2)  # 1 仓(BTC) + 1 价格委托
+        self.assertEqual(reserved_short_count, 1)  # 1 常规挂单
+        self.assertEqual(reserved_slot_count, 3)
 
     def test_usdt_available_is_read_from_the_balance_payload(self):
         balances = [{"details": [{"ccy": "BTC", "availBal": "1"}, {"ccy": "USDT", "availBal": "8888.5"}]}]

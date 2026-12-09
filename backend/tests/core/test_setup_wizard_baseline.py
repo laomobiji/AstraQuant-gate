@@ -1,4 +1,4 @@
-"""开箱向导的初始本金基线（2026-11-17）。
+"""开箱向导的初始本金基线（2026-11-17 / 2026-12 改为自动识别）。
 
 ## 守什么
 
@@ -10,8 +10,8 @@
 
 1. `SystemSetupRequest.initial_capital` 可选且必须 > 0；
 2. 只有显式传入时才调用 `update_initial_capital`（留空不覆盖现有值）；
-3. 向导前端确实把该字段送进 setup apply；
-4. 中英文案都包含基线设置，且四步引导提到它。
+3. 向导前端不再手填，改为调用 `setup/capital-preview` 自动识别账户权益；
+4. 中英文案都包含基线说明，且引导步骤提到它。
 """
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ from unittest import mock
 from pydantic import ValidationError
 
 from astra_backend.routers import system as A
-from astra_backend.schemas import SystemSetupRequest
+from astra_backend.schemas import SystemSetupRequest, VenueTestConnectionRequest
 
 BACKEND = Path(__file__).resolve().parents[2]
 ROOT = BACKEND.parent
@@ -60,18 +60,54 @@ class SetupApplyBaselineTest(unittest.TestCase):
                     SystemSetupRequest(initial_capital=bad)
 
 
-class WizardWiringTest(unittest.TestCase):
-    def test_modal_collects_and_posts_initial_capital(self):
-        src = MODAL.read_text(encoding="utf-8")
-        self.assertIn("initialCapital", src)
-        self.assertIn("initial_capital: parsedInitialCapital.value", src)
-        self.assertIn('id="wiz-initial-capital"', src)
+class CapitalPreviewTest(unittest.TestCase):
+    """向导第 3 步的自动识别接口：只读权益，未配置/鉴权失败时明确返回未识别。"""
 
-    def test_locales_expose_the_baseline_field_and_hint(self):
+    def _preview(self, equity=4915.89, **payload_kwargs):
+        payload = VenueTestConnectionRequest(**payload_kwargs)
+        with mock.patch.object(A, "admin_auth") as auth, \
+                mock.patch("astra_backend.exchanges.diagnostics.detect_account_equity",
+                           return_value=equity) as detect:
+            auth.has_users.return_value = False
+            result = A.system_setup_capital_preview(payload)
+        return result, detect
+
+    def test_preview_returns_detected_equity(self):
+        result, detect = self._preview(venue="gate", environment="live",
+                                       api_key="k", secret_key="s")
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["equity_usdt"], 4915.89)
+        detect.assert_called_once()
+
+    def test_preview_without_credentials_skips_network(self):
+        result, detect = self._preview(venue="gate", environment="live")
+        self.assertFalse(result["ok"])
+        self.assertIsNone(result["equity_usdt"])
+        detect.assert_not_called()
+
+    def test_preview_requires_admin_once_users_exist(self):
+        payload = VenueTestConnectionRequest(venue="gate", environment="live",
+                                             api_key="k", secret_key="s")
+        with mock.patch.object(A, "admin_auth") as auth, \
+                mock.patch.object(A, "require_admin_header") as require, \
+                mock.patch("astra_backend.exchanges.diagnostics.detect_account_equity",
+                           return_value=1.0):
+            auth.has_users.return_value = True
+            A.system_setup_capital_preview(payload)
+        require.assert_called_once()
+
+
+class WizardWiringTest(unittest.TestCase):
+    def test_modal_auto_detects_capital_instead_of_manual_input(self):
+        src = MODAL.read_text(encoding="utf-8")
+        self.assertIn("/api/v1/system/setup/capital-preview", src)
+        self.assertIn("initial_capital: detectedCapital.value ?? undefined", src)
+
+    def test_locales_expose_the_auto_detect_copy(self):
         for path in (ZH, EN):
             src = path.read_text(encoding="utf-8")
-            for key in ("capitalBaseline:", "capitalBaselinePlaceholder:",
-                        "capitalBaselineHint:", "capitalBaselineInvalid:"):
+            for key in ("capitalBaseline:", "capitalBaselineHint:",
+                        "capitalDetecting:", "capitalDetectFailed:"):
                 self.assertIn(key, src, f"{path.name} 缺少 {key}")
 
     def test_first_run_steps_mention_the_baseline(self):

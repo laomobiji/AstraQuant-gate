@@ -193,8 +193,13 @@ def sync_position_legs(inst_id: str, pos_side: str, size: Any, *,
         except Exception as exc:
             return False, f"上一轮旧腿未撤销，本轮只重试撤销（不重复挂腿）: {exc}"
 
-    plan = plan_legs(size, tp1_px, tp2_px, sl_px, ratio=ratio, min_sz=min_sz,
-                     prec=prec, px_prec=px_prec)
+    if (state or {}).get("leg_single"):
+        # 交易所价格委托条数已触顶后进入单腿模式：整仓共用一条 OCO（TP2 + SL），
+        # 每笔持仓只占 1 条价格委托，避免新仓因额度耗尽而裸奔。
+        plan = [{"role": "single", "sz": size, "tp": tp2_px or tp1_px, "sl": sl_px}]
+    else:
+        plan = plan_legs(size, tp1_px, tp2_px, sl_px, ratio=ratio, min_sz=min_sz,
+                         prec=prec, px_prec=px_prec)
     if not plan:
         return False, "持仓无法安全切成两半（低于最小下单量的 2 倍）"
 
@@ -222,6 +227,37 @@ def sync_position_legs(inst_id: str, pos_side: str, size: Any, *,
                 if row.get("algoId"):
                     placed.append(str(row["algoId"]))
     except Exception as exc:
+        msg = str(exc)
+        if "over limit" in msg.lower():
+            # Gate 价格委托条数上限（OrderOverLimit）：双腿会占 2 条，旧腿没撤干净时
+            # 新仓直接挂不上保护。此时撤掉该标的全部旧腿，改为整仓单腿 OCO。
+            try:
+                stale_ids: List[str] = []
+                for row in rows or []:
+                    for aid in str(row.get("algoId") or "").split("|"):
+                        if aid:
+                            stale_ids.append(aid)
+                if stale_ids:
+                    okx_rest.cancel_algo_orders(stale_ids[:20], inst_id=inst_id)
+                whole = float(size) if size not in (None, "") else sum(
+                    float(leg["sz"]) for leg in plan)
+                res = okx_rest.place_algo_oco(
+                    inst_id, close_side, f"{whole:g}", pos_side=pos_side, td_mode="cross",
+                    tp_trigger_px=tp2_px or tp1_px, tp_ord_px="-1",
+                    sl_trigger_px=sl_px, sl_ord_px="-1",
+                    trigger_px_type=TRIGGER_PX_TYPE,
+                    reduce_only=True, cxl_on_close_pos=True,
+                )
+                ids = [str(r.get("algoId")) for r in res or [] if r.get("algoId")]
+                if ids:
+                    if state is not None:
+                        state["leg_single"] = True
+                        state["leg_algo_ids"] = {"tp1": ids[0], "tp2": ids[0]}
+                    return True, (f"价格委托条数达上限，已合并为单腿 OCO"
+                                  f"（TP {tp2_px or tp1_px} / SL {sl_px}）")
+                return False, "价格委托条数达上限，单腿兜底回执为空"
+            except Exception as exc2:
+                return False, f"价格委托条数达上限，单腿兜底失败: {exc2}"
         # 挂腿失败：**保留**旧腿（先挂后撤的意义就在这里），如实返回失败。
         return False, f"双腿挂单失败（旧保护单保留）: {exc}"
 

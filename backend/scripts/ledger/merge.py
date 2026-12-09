@@ -39,6 +39,19 @@ def merge_lifecycle_trades(*,
                  if str(k).startswith("pos_hist_") and isinstance(v, dict) and _sig(v) in _new_sigs]:
         trades_map.pop(_oid)
 
+    # 开仓时间口径修复后（Gate 改用 first_open_time），同一笔平仓的新行 open_time 与旧行不同，
+    # 上面的整键签名撞不上。再按「平仓时刻 + 标的 + 方向 + 平仓价」兜底认同一笔，
+    # 让带真实持仓时长的新行覆盖旧的 0 分钟行，避免台账双计。
+    def _close_sig(t):
+        return (str(t.get("venue") or ""), str(t.get("inst") or ""),
+                str(t.get("close_time") or ""), str(t.get("side") or ""),
+                str(t.get("close_px") or ""))
+    _new_close_sigs = {_close_sig(t) for t in trades_lifecycle}
+    for _oid in [k for k, v in trades_map.items()
+                 if str(k).startswith("pos_hist_") and isinstance(v, dict)
+                 and _close_sig(v) in _new_close_sigs]:
+        trades_map.pop(_oid)
+
     for t in trades_lifecycle:
         if t.get("id"):
             trades_map[t["id"]] = t

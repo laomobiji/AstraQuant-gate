@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { useI18n } from '../../composables/useI18n';
 import { useApi } from '../../composables/useApi';
 import { resolveChannelUrl, useReferralChannels } from '../../composables/useReferralChannels';
@@ -16,6 +16,7 @@ import {
   Sparkles,
   ExternalLink,
   Gift,
+  RefreshCw,
 } from 'lucide-vue-next';
 
 defineProps<{
@@ -71,8 +72,10 @@ const llmTestResult = ref<{ ok: boolean; msg?: string } | null>(null);
 
 // Step 3: Risk
 const riskProfile = ref<'conservative' | 'balanced' | 'aggressive'>('balanced');
-// 初始本金基线：留空沿用现有基线，填写则覆盖（用于累计盈亏/ROI 口径）。
-const initialCapital = ref('');
+// 初始本金基线：进入第 3 步时自动读取账户 USDT 权益，无需手填。
+const detectedCapital = ref<number | null>(null);
+const detectingCapital = ref(false);
+const capitalError = ref('');
 const adminPassword = ref('');
 
 const saving = ref(false);
@@ -86,18 +89,46 @@ const derivedLlmConfig = computed(() => {
   };
 });
 
-/** 非空时必须是一个大于 0 的有限数；空串表示“沿用现有基线”。 */
-const initialCapitalError = computed(() => {
-  const raw = initialCapital.value.trim();
-  if (!raw) return '';
-  const value = Number(raw);
-  return Number.isFinite(value) && value > 0 ? '' : t('dash.firstRun.capitalBaselineInvalid');
-});
+/** 自动识别账户当前 USDT 权益，作为初始本金基线。 */
+async function detectCapital() {
+  const ak = okxApiKey.value.trim();
+  const sk = okxSecretKey.value.trim();
+  if (!ak || !sk) {
+    detectedCapital.value = null;
+    capitalError.value = t('dash.firstRun.capitalDetectNoKey');
+    return;
+  }
+  detectingCapital.value = true;
+  capitalError.value = '';
+  try {
+    const res = await api<any>('/api/v1/system/setup/capital-preview', {
+      method: 'POST',
+      body: JSON.stringify({
+        venue: editionState.venue,
+        environment: okxEnv.value,
+        api_key: ak,
+        secret_key: sk,
+        passphrase: needsPassphrase.value ? okxPassphrase.value.trim() : undefined,
+        timeout: 8,
+      }),
+    });
+    const equity = Number(res?.equity_usdt);
+    if (res && res.ok && Number.isFinite(equity) && equity > 0) {
+      detectedCapital.value = equity;
+    } else {
+      detectedCapital.value = null;
+      capitalError.value = res?.message || t('dash.firstRun.capitalDetectFailed');
+    }
+  } catch (err: any) {
+    detectedCapital.value = null;
+    capitalError.value = err?.message || t('dash.firstRun.capitalDetectFailed');
+  } finally {
+    detectingCapital.value = false;
+  }
+}
 
-const parsedInitialCapital = computed<number | undefined>(() => {
-  if (initialCapitalError.value) return undefined;
-  const raw = initialCapital.value.trim();
-  return raw ? Number(raw) : undefined;
+watch(currentStep, (step) => {
+  if (step === 3) void detectCapital();
 });
 
 async function testOkxConnection() {
@@ -180,7 +211,7 @@ async function handleApply() {
         llm_model: cfg.model,
         llm_reasoning_effort: 'high',
         risk_profile: riskProfile.value,
-        initial_capital: parsedInitialCapital.value,
+        initial_capital: detectedCapital.value ?? undefined,
         admin_password: adminPassword.value.trim(),
       }),
     });
@@ -451,23 +482,32 @@ async function handleApply() {
       <!-- Step 3: Risk & Finish -->
       <div v-show="currentStep === 3" class="space-y-3">
         <div>
-          <label class="t-label mb-1 block" for="wiz-initial-capital">
-            {{ t('dash.firstRun.capitalBaseline') }}
-          </label>
-          <input
-            id="wiz-initial-capital"
-            v-model="initialCapital"
-            type="text"
-            class="input w-full font-mono text-xs"
-            :class="{ 'is-bad': !!initialCapitalError }"
-            :aria-invalid="!!initialCapitalError || undefined"
-            :placeholder="t('dash.firstRun.capitalBaselinePlaceholder')"
-            inputmode="decimal"
-            autocomplete="off"
-            spellcheck="false"
-          />
-          <p v-if="initialCapitalError" role="alert" class="mt-1 text-3xs text-rose-400">
-            {{ initialCapitalError }}
+          <label class="t-label mb-1 block">{{ t('dash.firstRun.capitalBaseline') }}</label>
+          <div class="flex items-center gap-2">
+            <span
+              class="input flex h-8 flex-1 items-center justify-between font-mono text-xs"
+              aria-live="polite"
+            >
+              <span v-if="detectingCapital" style="color: var(--ink-3)">
+                {{ t('dash.firstRun.capitalDetecting') }}
+              </span>
+              <span v-else-if="detectedCapital !== null">{{ detectedCapital.toFixed(2) }}</span>
+              <span v-else style="color: var(--ink-3)">--</span>
+              <span v-if="detectedCapital !== null" class="text-3xs" style="color: var(--ink-3)">USDT</span>
+            </span>
+            <button
+              type="button"
+              class="btn btn-quiet btn-sm shrink-0"
+              :disabled="detectingCapital"
+              @click="detectCapital"
+            >
+              <Loader2 v-if="detectingCapital" class="h-3.5 w-3.5 animate-spin shrink-0" />
+              <RefreshCw v-else class="h-3.5 w-3.5 shrink-0" />
+              <span>{{ t('dash.firstRun.capitalDetectRefresh') }}</span>
+            </button>
+          </div>
+          <p v-if="capitalError" role="alert" class="mt-1 text-3xs text-rose-400">
+            {{ capitalError }}
           </p>
           <p v-else class="mt-1 text-3xs leading-body" style="color: var(--ink-3)">
             {{ t('dash.firstRun.capitalBaselineHint') }}
@@ -524,7 +564,7 @@ async function handleApply() {
           <button
             type="button"
             class="btn btn-primary btn-sm"
-            :disabled="saving || !!initialCapitalError"
+            :disabled="saving || detectingCapital"
             @click="handleApply"
           >
             <Loader2 v-if="saving" class="h-3.5 w-3.5 animate-spin shrink-0" />

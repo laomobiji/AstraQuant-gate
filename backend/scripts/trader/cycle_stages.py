@@ -321,6 +321,27 @@ def fetch_positions_and_reconcile(*,
                 pending_long_count += 1
             elif pos_side == "short":
                 pending_short_count += 1
+    # 带 TP/SL 的开仓单在 Gate 会落成价格委托，不在 /orders?status=open 里；
+    # 一并纳入在途集合，避免下一轮对同一标的重复挂单。
+    try:
+        _price_fn = getattr(okx_rest, "pending_entry_price_orders", None)
+        _price_pending = _price_fn() if callable(_price_fn) else []
+    except Exception as _pp_exc:
+        _price_pending = []
+        print(f"[Trader] warn 读取在途价格委托失败: {_pp_exc}")
+    for order in _price_pending:
+        if not isinstance(order, dict):
+            continue
+        if str(order.get("state", "live")).lower() not in {"live", "partially_filled"}:
+            continue
+        _pid = str(order.get("instId", ""))
+        if _pid:
+            pending_inst_ids.add(_pid)
+        _pside = str(order.get("posSide", "")).lower()
+        if _pside == "long":
+            pending_long_count += 1
+        elif _pside == "short":
+            pending_short_count += 1
     try:
         _env_mode = str(current_environment().mode or "")
     except Exception as _env_exc:
@@ -570,6 +591,27 @@ def refresh_cycle_account_state(*, query_balance, query_positions, pending_order
                         pending_short_count += 1
         except Exception:
             pending_inst_ids = None
+    # 开仓价格委托（Gate 上带 TP/SL 的限价单）同样计入在途占用，避免重复挂单。
+    if pending_inst_ids is not None:
+        try:
+            _price_fn = getattr(okx_rest, "pending_entry_price_orders", None)
+            _price_pending = _price_fn() if callable(_price_fn) else []
+        except Exception as _pp_exc:
+            _price_pending = []
+            print(f"[Trader] warn 读取在途价格委托失败: {_pp_exc}")
+        for order in _price_pending:
+            if not isinstance(order, dict):
+                continue
+            if str(order.get("state", "live")).lower() not in {"live", "partially_filled"}:
+                continue
+            iid = str(order.get("instId", ""))
+            if iid:
+                pending_inst_ids.add(iid)
+            pos_side = str(order.get("posSide", "net")).lower()
+            if pos_side == "long":
+                pending_long_count += 1
+            elif pos_side == "short":
+                pending_short_count += 1
 
     if isinstance(all_factors, list):
         for f in all_factors:

@@ -22,7 +22,7 @@ from astra_backend.dependencies import (
     app_attr, admin_auth, require_admin_header, require_superadmin, read_json, script_state,
 )
 from astra_backend.deployment_updates import clear_docker_update_cache, docker_update_status
-from astra_backend.schemas import AdminConfigUpdate, UpdateRequest, SystemSetupRequest
+from astra_backend.schemas import AdminConfigUpdate, UpdateRequest, SystemSetupRequest, VenueTestConnectionRequest
 from astra_backend.llm_manager import get_active_llm_runtime, init_llm_providers, save_llm_config
 from astra_gateway import __version__ as GATEWAY_VERSION
 from astra_gateway.publisher import DB_PATH as GATEWAY_DB_PATH
@@ -582,6 +582,53 @@ def system_update_status() -> dict[str, Any]:
     _SYSTEM_UPDATE_CACHE = result
     _SYSTEM_UPDATE_CACHE_TIME = now
     return result
+
+
+@router.post("/api/v1/system/setup/capital-preview")
+def system_setup_capital_preview(
+    payload: VenueTestConnectionRequest,
+    x_astra_admin_token: str | None = Header(default=None),
+    x_astra_session: str | None = Header(default=None, alias="X-Astra-Session"),
+) -> dict[str, Any]:
+    """开箱向导第 3 步：自动读取账户当前 USDT 权益作为初始本金基线（首次启动无需鉴权）。"""
+    if admin_auth.has_users():
+        require_admin_header(x_astra_admin_token, x_astra_session)
+
+    edition = get_edition()
+    raw_env = (payload.environment or "demo").strip().lower()
+    if raw_env in edition.env_modes:
+        env_mode = raw_env
+    else:
+        env_mode = "demo" if raw_env in {"demo", "sandbox", "testnet"} else "live"
+
+    ak = str(payload.api_key or "").strip()
+    sk = str(payload.secret_key or "").strip()
+    if not (ak and sk):
+        return {
+            "ok": False,
+            "equity_usdt": None,
+            "venue": edition.venue,
+            "environment": env_mode,
+            "message": "请先填写 API Key 与 Secret Key",
+        }
+
+    from astra_backend.exchanges.diagnostics import detect_account_equity
+
+    equity = detect_account_equity(
+        venue=edition.venue,
+        environment=env_mode,
+        api_key=ak,
+        secret_key=sk,
+        passphrase=str(payload.passphrase or "").strip() if edition.requires_passphrase else None,
+        timeout=payload.timeout,
+    )
+    return {
+        "ok": equity is not None,
+        "equity_usdt": round(equity, 2) if equity is not None else None,
+        "venue": edition.venue,
+        "environment": env_mode,
+        "message": "" if equity is not None else "未能读取账户权益，请检查 API Key 权限或网络后重试",
+    }
 
 
 @router.post("/api/v1/system/setup/apply")

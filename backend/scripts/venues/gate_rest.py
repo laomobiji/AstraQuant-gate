@@ -265,6 +265,68 @@ def pending_orders(
     return normalized
 
 
+def pending_entry_price_orders(
+    inst_id: str | None = None,
+    *,
+    limit: int = 100,
+    env: OKXEnvironment | None = None,
+) -> list[dict[str, Any]]:
+    """在途的【开仓类】价格委托（Gate `/futures/usdt/price_orders`）。
+
+    为什么需要：开仓单带上 `tpsl_*_trigger_price` 时 Gate 会把它落成价格委托，
+    不会出现在 `/orders?status=open` 里；只看常规挂单会漏判“已有在途委托”，
+    下一轮巡检就会对同一标的重复挂单。
+
+    这里只返回**开仓方向**的价格委托，止盈/止损等保护腿由
+    `pending_algo_orders` 负责，必须排除，否则会把保护腿误当成在途开仓单。
+    """
+    selected = _resolve_env(env)
+    adapter = _adapter_for(selected)
+    fetch = getattr(adapter, "fetch_price_orders", None)
+    if not callable(fetch):
+        return []
+    target = _norm_inst(inst_id) if inst_id else None
+    rows = fetch(target, status="open", limit=int(limit or 100), env=selected) or []
+    out: list[dict[str, Any]] = []
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        if str(row.get("status") or "").strip().lower() != "open":
+            continue
+        initial = row.get("initial") if isinstance(row.get("initial"), Mapping) else {}
+        # 保护腿 / 平仓腿：不是开仓委托
+        if str(initial.get("auto_size") or "") in {"close_long", "close_short"}:
+            continue
+        if any(str(initial.get(k)).lower() in {"1", "true"} for k in ("close", "reduce_only")):
+            continue
+        if str(row.get("order_type") or "").lower() in {"close-long-order", "close-short-order"}:
+            continue
+        size_signed = safe_float(initial.get("size"), 0.0)
+        contract = str(initial.get("contract") or target or "")
+        if not contract or size_signed == 0:
+            continue
+        side = "buy" if size_signed > 0 else "sell"
+        c_sec = safe_float(row.get("create_time") or row.get("create_time_ms"), 0.0)
+        c_ms = int(c_sec if c_sec > 1e12 else c_sec * 1000)
+        out.append({
+            "instId": contract,
+            "instType": "SWAP",
+            "ordId": str(row.get("id_string") or row.get("id") or ""),
+            "clOrdId": str(initial.get("text") or ""),
+            "side": side,
+            "posSide": "long" if side == "buy" else "short",
+            "ordType": "limit",
+            "sz": _fmt_num(abs(size_signed)),
+            "px": str(initial.get("price") or "0"),
+            "state": "live",
+            "cTime": str(c_ms),
+            "uTime": str(c_ms),
+            "priceOrder": True,
+            "venue": "gate",
+        })
+    return out
+
+
 def orders_history(
     *,
     inst_type: str = "SWAP",
@@ -319,6 +381,16 @@ def fills(
     return out
 
 
+#: Gate 账单 id → 时间戳（秒）缓存，供 `after=billId` 反向翻页定位 `to`。
+_BILL_TS_CACHE: dict[str, float] = {}
+
+#: Gate 账单类型 → OKX 口径（`type`/`subType`），复用上层的平仓聚合与当日统计。
+_BILL_TYPE_MAP: dict[str, tuple[str, str]] = {
+    "pnl": ("2", "5"),
+    "liquidation": ("2", "5"),
+}
+
+
 def bills(
     *,
     inst_type: str | None = None,
@@ -333,22 +405,75 @@ def bills(
     after: str | None = None,
     env: OKXEnvironment | None = None,
 ) -> list[dict[str, Any]]:
+    """Gate 账单流 → OKX 口径的账单行。
+
+    上层 `aggregate_bills` 按 OKX 口径识别「平仓成交」（`subType` 5/6）与
+    「资金费」（`type=8` 或 `subType` 173/174）。Gate `account_book` 的类型是
+    `pnl`/`fee`/`fund`/`dnw`，且不带 `instId/pnl/fee`，原先直接透传会让战绩统计
+    全部归零，这里做一次归一。
+
+    平仓手续费按 `notes` 里的订单号并回对应的平仓盈亏行（与 OKX 单行同口径），
+    避免被当成「零盈亏开仓费」计成亏损笔数；找不到平仓行的开仓费只计入累计手续费。
+    分页：`after=billId` 通过进程内 id→时间戳缓存换算成 Gate 的 `to` 游标。
+    """
     selected = _resolve_env(env)
     adapter = _adapter_for(selected)
-    rows = adapter.fetch_account_book(limit=int(limit or 100), env=selected)
-    out = []
+    to_ts = None
+    cursor = str(after or "").strip()
+    if cursor:
+        hint = _BILL_TS_CACHE.get(cursor)
+        if hint:
+            to_ts = max(1, int(hint) - 1)
+    rows = adapter.fetch_account_book(limit=int(limit or 100), to_ts=to_ts, env=selected)
+
+    normalized = []
     for r in rows:
         t_sec = safe_float(r.get("time"), 0.0)
-        out.append({
-            "billId": str(r.get("id") or int(t_sec * 1000)),
+        bill_id = str(r.get("id") or int(t_sec * 1000))
+        if t_sec > 0:
+            _BILL_TS_CACHE[bill_id] = t_sec
+        raw_type = str(r.get("type") or "")
+        change = safe_float(r.get("change"), 0.0)
+        note = str(r.get("text") or "")
+        mapped = _BILL_TYPE_MAP.get(raw_type)
+        if mapped:
+            bill_type, sub_type = mapped
+        elif raw_type == "fund":
+            bill_type, sub_type = "8", ("174" if change > 0 else "173")
+        else:
+            bill_type, sub_type = "", ""
+        normalized.append({
+            "billId": bill_id,
             "ccy": "USDT",
-            "type": str(r.get("type") or ""),
-            "balChg": str(r.get("change") or "0"),
+            "rawType": raw_type,
+            "type": bill_type,
+            "subType": sub_type,
+            "balChg": str(change),
             "bal": str(r.get("balance") or "0"),
             "ts": str(int(t_sec * 1000)) if t_sec > 0 else "0",
-            "notes": str(r.get("text") or ""),
+            "notes": note,
+            "pnl": str(change) if raw_type in _BILL_TYPE_MAP else "0",
+            "fee": "0",
+            "sz": "0",
+            "tradeKey": note if raw_type in _BILL_TYPE_MAP else "",
         })
-    return out
+
+    close_by_note = {row["notes"]: row for row in normalized
+                     if row["rawType"] in _BILL_TYPE_MAP and row["notes"]}
+    for row in normalized:
+        if row["rawType"] != "fee":
+            continue
+        target = close_by_note.get(row["notes"])
+        if target is not None:
+            target["fee"] = row["balChg"]
+        else:
+            row["fee"] = row["balChg"]
+
+    for row in normalized:
+        contract = str(row["notes"]).split(":", 1)[0].strip()
+        base = canonical_base(contract) if contract else ""
+        row["instId"] = f"{base}-USDT-SWAP" if base else ""
+    return normalized
 
 
 def positions_history(
@@ -377,7 +502,11 @@ def positions_history(
     for r in rows:
         side_raw = str(r.get("side") or "").lower()
         t_sec = safe_float(r.get("time"), 0.0)
+        # Gate 平仓历史里的 `time` 是平仓时间；真正的开仓时间在 `first_open_time`。
+        # 原先 cTime/uTime 都取平仓时间，导致台账每笔持仓时长都是 0、开仓时间失真。
+        open_sec = safe_float(r.get("first_open_time"), 0.0)
         ts_ms = str(int(t_sec * 1000)) if t_sec > 0 else "0"
+        open_ms = str(int(open_sec * 1000)) if open_sec > 0 else ts_ms
         out.append({
             "posId": str(r.get("id") or f"{r.get('contract')}_{ts_ms}"),
             "instId": str(r.get("contract") or ""),
@@ -388,7 +517,7 @@ def positions_history(
             "realizedPnl": str(r.get("pnl") or "0"),
             "fee": "0",
             "fundingFee": "0",
-            "cTime": ts_ms,
+            "cTime": open_ms,
             "uTime": ts_ms,
             "_raw": dict(r),
         })
@@ -794,7 +923,13 @@ def pending_algo_orders(
         owned = bool(re.fullmatch(r"t-astra(?:tp|sl)\d+", text))
         auto_close = str(initial.get("auto_size") or "") in {"close_long", "close_short"}
         native_close = row.get("order_type") in {"close-long-order", "close-short-order"}
-        reducing = any(str(initial.get(k)).lower() in {"1", "true"} for k in ("close", "reduce_only"))
+        # Gate 的平仓触发单用 `is_reduce_only`（返回体里没有 `reduce_only`），
+        # 部分张数腿（如 45/55 分腿）只能靠这个字段识别；漏判会让这些腿从
+        # 覆盖率统计里消失，看护程序误判"裸奔"→ 每 30 秒重挂一条全仓 OCO。
+        reducing = any(
+            str(initial.get(k)).lower() in {"1", "true"}
+            for k in ("close", "reduce_only", "is_reduce_only")
+        )
         if kind not in {"tp", "sl"} or not (owned or auto_close or native_close or reducing):
             continue
         oid = str(row.get("id_string") or row.get("id") or "")
@@ -935,7 +1070,15 @@ def cancel_algo_orders(
     for item in raw_items:
         raw_id = str(item.get("algoId") if isinstance(item, Mapping) else item or "")
         for part_id in (p.strip() for p in raw_id.split("|") if p.strip()):
-            adapter.cancel_price_order(part_id, env=selected)
+            try:
+                adapter.cancel_price_order(part_id, env=selected)
+            except Exception as exc:
+                # 幂等撤销：委托已成交/已撤销/已被其它周期收走时 Gate 报 AUTO_ORDER_NOT_FOUND，
+                # 此时继续撤其余 id —— 否则一个"已经不存在的腿"会让整批回收中断，重复腿越积越多。
+                if "NOT_FOUND" in str(exc).upper() or "not found" in str(exc).lower():
+                    logger.info("Gate price order %s already gone: %s", part_id, exc)
+                    continue
+                raise
         results.append({"algoId": raw_id, "sCode": "0", "sMsg": ""})
     return results
 

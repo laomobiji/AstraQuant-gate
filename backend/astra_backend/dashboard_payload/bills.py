@@ -67,8 +67,11 @@ def aggregate_bills(bills_data, *, reset_time_str, today_bj_str, tz_beijing, dat
 
             if sub_type in ["5", "6"]: # Closed order
                 # Group by exact Minute + Inst + Close Action
+                # 交易所返回逐单标识（Gate 账单带 tradeKey=订单号）时按单分组，
+                # 否则同一分钟同标的的多笔平仓会被并成一笔，笔数/胜率失真。
                 time_min = dt_bj[:16]
-                agg_key = f"{time_min}_{inst}"
+                trade_key = str(b.get("tradeKey") or "").strip()
+                agg_key = f"{time_min}_{inst}_{trade_key}" if trade_key else f"{time_min}_{inst}"
                 if agg_key not in orders_by_key:
                     orders_by_key[agg_key] = {
                         "time": dt_bj,

@@ -116,6 +116,56 @@ def diagnose_venue_connection(
         }
 
 
+def _float_or_none(value: Any) -> Optional[float]:
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _okx_total_eq(data: Dict[str, Any]) -> Optional[float]:
+    rows = data.get("data")
+    first = rows[0] if isinstance(rows, list) and rows and isinstance(rows[0], dict) else {}
+    return _float_or_none(first.get("totalEq"))
+
+
+def detect_account_equity(
+    venue: str,
+    environment: str = "live",
+    api_key: Optional[str] = None,
+    secret_key: Optional[str] = None,
+    passphrase: Optional[str] = None,
+    timeout: float = 8.0,
+    http_client: Optional[Callable[..., Tuple[int, Dict[str, Any], Dict[str, str]]]] = None,
+) -> Optional[float]:
+    """读取账户当前 USDT 权益（用于初始本金基线）。
+
+    未配置凭证、鉴权失败或网络异常时返回 None，由调用方保留现有基线。
+    """
+    v = str(venue or "").strip().lower()
+    env = str(environment or "live").strip().lower()
+    if api_key is None and secret_key is None:
+        try:
+            ak, sk = venue_credentials(v, env)
+        except Exception:
+            return None
+        if not (ak and sk):
+            return None
+    result = diagnose_venue_connection(
+        venue=v,
+        environment=env,
+        api_key=api_key,
+        secret_key=secret_key,
+        passphrase=passphrase,
+        timeout=timeout,
+        http_client=http_client,
+    )
+    if not result.get("ok"):
+        return None
+    equity = _float_or_none((result.get("details") or {}).get("equity_usdt"))
+    return equity if equity is not None and equity > 0 else None
+
+
 def _gate_base_url(env: str) -> str:
     try:
         return env_profiles.resolve_base_url("gate", env, persist=False)
@@ -205,7 +255,12 @@ def _diagnose_gate(
             "mode": "authenticated",
             "latency_ms": latency,
             "message": f"Gate {env.upper()} 凭证鉴权成功，连接正常（延迟 {latency}ms）",
-            "details": {"base_url": base_url, "currency": data.get("currency", "USDT")},
+            "details": {
+                "base_url": base_url,
+                "currency": data.get("currency", "USDT"),
+                "equity_usdt": _float_or_none(data.get("total")),
+                "available_usdt": _float_or_none(data.get("available")),
+            },
         }
     label = str(data.get("label") or status) if isinstance(data, dict) else str(status)
     msg = str(data.get("message") or f"HTTP {status}") if isinstance(data, dict) else f"HTTP {status}"
@@ -252,7 +307,12 @@ def _diagnose_binance(
             "mode": "authenticated",
             "latency_ms": latency,
             "message": f"Binance {env.upper()} 凭证鉴权成功，连接正常（延迟 {latency}ms）",
-            "details": {"base_url": base_url, "can_trade": data.get("canTrade", True)},
+            "details": {
+                "base_url": base_url,
+                "can_trade": data.get("canTrade", True),
+                "equity_usdt": _float_or_none(data.get("totalMarginBalance"))
+                or _float_or_none(data.get("totalWalletBalance")),
+            },
         }
     msg = str(data.get("msg") or f"HTTP {status}") if isinstance(data, dict) else f"HTTP {status}"
     return {
@@ -300,7 +360,11 @@ def _diagnose_okx(env: str, is_sandbox: bool, ak: str, sk: str, pp: str,
             "mode": "authenticated",
             "latency_ms": latency,
             "message": f"OKX {env.upper()} 凭证鉴权成功，连接正常（延迟 {latency}ms）",
-            "details": {"code": "0", "has_balance_data": bool(data.get("data"))},
+            "details": {
+                "code": "0",
+                "has_balance_data": bool(data.get("data")),
+                "equity_usdt": _okx_total_eq(data),
+            },
         }
     else:
         err_msg = msg or f"HTTP {status}"
